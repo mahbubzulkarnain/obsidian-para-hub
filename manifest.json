@@ -1,0 +1,10 @@
+{
+  "id": "obsidian-para-hub",
+  "name": "PARA Hub",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "PARA-based project management dashboard for Obsidian — create projects, manage tasks, notes, MOM, ideas, and resources in one place.",
+  "author": "Mahbub Zulkarnain",
+  "authorUrl": "",
+  "isDesktopOnly": false
+}

@@ -26,6 +26,16 @@ Plugin Obsidian untuk manajemen proyek berbasis metode **PARA** (Projects, Areas
 - **Drag & drop** — pindahkan kartu antar kolom untuk ubah status (powered by @dnd-kit)
 - **Assignee avatar** — avatar anggota tim tampil di setiap kartu
 
+### Calendar View
+
+- **Kalender bulanan interaktif** — grid 7 hari menampilkan task berdasarkan due date
+- **Task visualization** — setiap task ditampilkan dengan status icon dan warna status
+- **Day panel sidebar** — klik tanggal untuk melihhat detail task di hari tersebut
+- **Due date per task** — tambah/edit/hapus due date langsung dari task list
+- **Per-project filtering** — tampilkan kalender untuk project tertentu atau semua project
+- **Navigasi bulan** — prev/next/today buttons untuk navigasi bulan
+- **Warna status task** — visual indicator untuk todo, progress, review, testing, hold, done, cancelled
+
 ### Inbox & Triage
 
 - **Quick Capture** — modal cepat (`Ctrl+P → Quick Capture`) untuk catat ide ke inbox tanpa keluar dari konteks
@@ -82,11 +92,11 @@ Plugin Obsidian untuk manajemen proyek berbasis metode **PARA** (Projects, Areas
 
 | Fitur | Prioritas | Catatan |
 |---|---|---|
-| **Calendar View** | Tinggi | Embed FullCalendar.js; event dari frontmatter task (dueDate/scheduledDate) |
 | Triage otomatis dengan AI | Sedang | Saran folder tujuan saat triage inbox |
 | Archive project | Sedang | Pindah folder ke `04 Archive` dari dashboard |
 | Project template | Sedang | Pilih template struktur folder saat buat project baru |
 | Export summary | Rendah | Export weekly review ke PDF/email |
+| Time tracking | Sedang | Catat waktu per task untuk burndown chart |
 
 ---
 

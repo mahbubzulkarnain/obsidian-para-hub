@@ -16,6 +16,33 @@ import type { PARAProject, PARATask, PARATaskStatus, TeamMember } from "../types
 import { TaskModal } from "./TaskModal";
 import { getAvatarColor, getInitials } from "../utils";
 
+type DueDateFilter = "all" | "overdue" | "today" | "this-week" | "next-week" | "this-month" | "no-due-date";
+
+function matchesDueDateFilter(dueDate: string | undefined, filter: DueDateFilter): boolean {
+  if (filter === "all") return true;
+  if (filter === "no-due-date") return !dueDate;
+  if (!dueDate) return false;
+
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const due = new Date(dueDate + "T00:00:00");
+
+  if (filter === "overdue") return due < today;
+  if (filter === "today") return due.getTime() === today.getTime();
+  if (filter === "this-week") {
+    const end = new Date(today); end.setDate(today.getDate() + (6 - today.getDay()));
+    return due >= today && due <= end;
+  }
+  if (filter === "next-week") {
+    const start = new Date(today); start.setDate(today.getDate() + (7 - today.getDay()));
+    const end = new Date(start); end.setDate(start.getDate() + 6);
+    return due >= start && due <= end;
+  }
+  if (filter === "this-month") {
+    return due.getMonth() === today.getMonth() && due.getFullYear() === today.getFullYear();
+  }
+  return true;
+}
+
 function Avatar({ member }: { member: TeamMember }) {
   return (
     <span
@@ -250,6 +277,10 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
   const [tasks, setTasks] = useState<PARATask[]>([]);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterAssignees, setFilterAssignees] = useState<string[]>([]);
+  const [filterDueDate, setFilterDueDate] = useState<DueDateFilter>("all");
+  const [filterBlocked, setFilterBlocked] = useState(false);
 
   const statuses = plugin.settings.taskStatuses;
   const members = plugin.settings.teamMembers;
@@ -321,9 +352,104 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
 
   const draggingTask = draggingId ? (tasks.find((t) => t.id === draggingId) ?? null) : null;
 
+  const filteredTasks = useMemo(() => {
+    return tasks.filter(task => {
+      if (searchQuery && !task.title.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+      if (filterAssignees.length > 0 && !filterAssignees.some(id => task.assignees?.includes(id))) return false;
+      if (!matchesDueDateFilter(task.dueDate, filterDueDate)) return false;
+      if (filterBlocked && !task.blockedBy) return false;
+      return true;
+    });
+  }, [tasks, searchQuery, filterAssignees, filterDueDate, filterBlocked]);
+
+  const hasAnyFilter = searchQuery || filterAssignees.length > 0 || filterDueDate !== "all" || filterBlocked;
+  const hasBlockedTasks = tasks.some(t => t.blockedBy);
+
   return (
     <div className="para-hub__kanban-wrapper">
       <div className="para-hub__kanban-project-title">{project.name}</div>
+
+      {/* Filter Bar */}
+      <div className="para-hub__kanban-filters">
+        {/* Search */}
+        <input
+          type="text"
+          className="para-hub__kanban-filter-search"
+          placeholder="🔍 Cari task..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+
+        {/* Due Date Filter */}
+        <select
+          className="para-hub__kanban-filter-select"
+          value={filterDueDate}
+          onChange={(e) => setFilterDueDate(e.target.value as DueDateFilter)}
+        >
+          <option value="all">📅 Semua due date</option>
+          <option value="overdue">🔴 Overdue</option>
+          <option value="today">📍 Hari ini</option>
+          <option value="this-week">📆 Minggu ini</option>
+          <option value="next-week">➡️ Minggu depan</option>
+          <option value="this-month">📊 Bulan ini</option>
+          <option value="no-due-date">❌ Tanpa due date</option>
+        </select>
+
+        {/* Assignee Filter */}
+        {members.length > 0 && (
+          <div className="para-hub__kanban-filter-assignees">
+            {members.map((member) => (
+              <button
+                key={member.id}
+                type="button"
+                className={`para-hub__kanban-filter-avatar ${
+                  filterAssignees.includes(member.id) ? "para-hub__kanban-filter-avatar--active" : ""
+                }`}
+                style={{ background: getAvatarColor(member.id) }}
+                title={member.name}
+                onClick={() => {
+                  setFilterAssignees(prev =>
+                    prev.includes(member.id)
+                      ? prev.filter(id => id !== member.id)
+                      : [...prev, member.id]
+                  );
+                }}
+              >
+                {member.avatar || getInitials(member.name)}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Blocked Filter */}
+        {hasBlockedTasks && (
+          <button
+            type="button"
+            className={`para-hub__kanban-filter-btn ${filterBlocked ? "para-hub__kanban-filter-btn--active" : ""}`}
+            onClick={() => setFilterBlocked(!filterBlocked)}
+            title="Filter tasks with blockers"
+          >
+            🔒 Blocked
+          </button>
+        )}
+
+        {/* Clear Button */}
+        {hasAnyFilter && (
+          <button
+            type="button"
+            className="para-hub__kanban-filter-clear"
+            onClick={() => {
+              setSearchQuery("");
+              setFilterAssignees([]);
+              setFilterDueDate("all");
+              setFilterBlocked(false);
+            }}
+          >
+            ✕ Clear
+          </button>
+        )}
+      </div>
+
       <DndContext
         sensors={sensors}
         onDragStart={handleDragStart}
@@ -336,7 +462,7 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
             <KanbanColumn
               key={status.id}
               status={status}
-              tasks={tasks.filter((t) => t.status === status.id)}
+              tasks={filteredTasks.filter((t) => t.status === status.id)}
               memberMap={memberMap}
               onAddTask={handleAddTask}
               onEditTask={handleEditTask}

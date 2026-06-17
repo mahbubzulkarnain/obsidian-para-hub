@@ -1549,6 +1549,45 @@
   word-wrap: break-word;
 }
 
+.para-hub__kanban-card-priority {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75em;
+  padding: 3px 6px;
+  border-radius: 3px;
+  width: fit-content;
+  font-weight: 600;
+}
+
+.para-hub__kanban-card-priority--urgent {
+  background: rgba(220, 38, 38, 0.1);
+  color: #dc2626;
+}
+
+.para-hub__kanban-card-priority--high {
+  background: rgba(245, 158, 11, 0.1);
+  color: #f59e0b;
+}
+
+.para-hub__kanban-card-priority--medium {
+  background: rgba(59, 130, 246, 0.1);
+  color: #3b82f6;
+}
+
+.para-hub__kanban-card-priority--low {
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+}
+
+.para-hub__kanban-card-priority-icon {
+  flex-shrink: 0;
+}
+
+.para-hub__kanban-card-priority-text {
+  white-space: nowrap;
+}
+
 .para-hub__kanban-card-blocker {
   display: flex;
   align-items: center;

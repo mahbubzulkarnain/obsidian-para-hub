@@ -175,6 +175,21 @@ function KanbanCard({ task, memberMap, onEdit, onDelete }: KanbanCardProps) {
       <div className="para-hub__kanban-card-content">
         <div className="para-hub__kanban-card-text">{task.title}</div>
 
+        {/* Priority badge */}
+        {task.priority && (
+          <div className={`para-hub__kanban-card-priority para-hub__kanban-card-priority--${task.priority}`}>
+            <span className="para-hub__kanban-card-priority-icon">
+              {task.priority === "urgent" && "🔥"}
+              {task.priority === "high" && "⚠️"}
+              {task.priority === "medium" && "📌"}
+              {task.priority === "low" && "✓"}
+            </span>
+            <span className="para-hub__kanban-card-priority-text">
+              {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+            </span>
+          </div>
+        )}
+
         {/* Blocker badge */}
         {task.blockedBy && (
           <div className="para-hub__kanban-card-blocker">

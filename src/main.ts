@@ -232,8 +232,8 @@ export default class PARAHubPlugin extends Plugin {
         updatedAt: frontmatter.updatedAt || new Date().toISOString().split("T")[0],
         dueDate: frontmatter.dueDate,
         startDate: frontmatter.startDate,
-        scheduledDate: frontmatter.scheduledDate,
-        reminderDate: frontmatter.reminderDate,
+        actualStart: frontmatter.actualStart,
+        actualFinish: frontmatter.actualFinish,
 
         // Time tracking
         timeEstimate: parseNumber(frontmatter.timeEstimate),

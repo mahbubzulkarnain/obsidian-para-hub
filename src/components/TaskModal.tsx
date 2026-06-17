@@ -34,8 +34,8 @@ function TaskModalForm({ plugin, project, statusId, task, onComplete }: TaskModa
   // Dates
   const [dueDate, setDueDate] = useState(task?.dueDate || "");
   const [startDate, setStartDate] = useState(task?.startDate || "");
-  const [scheduledDate, setScheduledDate] = useState(task?.scheduledDate || "");
-  const [reminderDate, setReminderDate] = useState(task?.reminderDate || "");
+  const [actualStart, setActualStart] = useState(task?.actualStart || "");
+  const [actualFinish, setActualFinish] = useState(task?.actualFinish || "");
 
   // Time
   const [timeEstimate, setTimeEstimate] = useState(task?.timeEstimate ? Math.floor(task.timeEstimate / 60) : 0);
@@ -106,8 +106,8 @@ function TaskModalForm({ plugin, project, statusId, task, onComplete }: TaskModa
 
         if ((task.dueDate || "") !== dueDate) await plugin.setTaskDueDate(task, dueDate || undefined);
         if ((task.startDate || "") !== startDate) await plugin.updateTaskField(task, "startDate", startDate || undefined);
-        if ((task.scheduledDate || "") !== scheduledDate) await plugin.updateTaskField(task, "scheduledDate", scheduledDate || undefined);
-        if ((task.reminderDate || "") !== reminderDate) await plugin.updateTaskField(task, "reminderDate", reminderDate || undefined);
+        if ((task.actualStart || "") !== actualStart) await plugin.updateTaskField(task, "actualStart", actualStart || undefined);
+        if ((task.actualFinish || "") !== actualFinish) await plugin.updateTaskField(task, "actualFinish", actualFinish || undefined);
 
         const newTimeEst = timeEstimate * 60;
         const newTimeSpent = timeSpent * 60;
@@ -296,13 +296,13 @@ function TaskModalForm({ plugin, project, statusId, task, onComplete }: TaskModa
 
             <div className="para-hub__task-modal-row">
               <div className="para-hub__task-modal-field">
-                <label>Scheduled Date</label>
-                <input type="date" value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)} className="para-hub__task-modal-input" disabled={loading} />
+                <label>Actual Start</label>
+                <input type="date" value={actualStart} onChange={(e) => setActualStart(e.target.value)} className="para-hub__task-modal-input" disabled={loading} />
               </div>
 
               <div className="para-hub__task-modal-field">
-                <label>Reminder Date</label>
-                <input type="date" value={reminderDate} onChange={(e) => setReminderDate(e.target.value)} className="para-hub__task-modal-input" disabled={loading} />
+                <label>Actual Finish</label>
+                <input type="date" value={actualFinish} onChange={(e) => setActualFinish(e.target.value)} className="para-hub__task-modal-input" disabled={loading} />
               </div>
             </div>
 

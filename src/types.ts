@@ -48,8 +48,8 @@ export interface PARATask {
   updatedAt: string;
   dueDate?: string;
   startDate?: string;
-  scheduledDate?: string;
-  reminderDate?: string;
+  actualStart?: string;
+  actualFinish?: string;
 
   // Time tracking
   timeEstimate?: number; // in minutes

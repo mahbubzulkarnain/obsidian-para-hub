@@ -16,6 +16,30 @@ function buildTaskRawText(text: string, blockedBy?: string, assignees?: string[]
   return raw;
 }
 
+function updateFrontmatter(content: string, updates: Record<string, any>): string {
+  const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n/);
+  if (!fmMatch) {
+    const newFm = Object.entries(updates).map(([k, v]) => {
+      if (typeof v === "string") return `${k}: "${v}"`;
+      return `${k}: ${v}`;
+    }).join("\n");
+    return `---\n${newFm}\n---\n${content}`;
+  }
+
+  const fm = fmMatch[1];
+  let newFm = fm;
+  for (const [key, value] of Object.entries(updates)) {
+    const regex = new RegExp(`^${key}:.*$`, "m");
+    const formatted = typeof value === "string" ? `"${value}"` : value;
+    if (regex.test(newFm)) {
+      newFm = newFm.replace(regex, `${key}: ${formatted}`);
+    } else {
+      newFm += `\n${key}: ${formatted}`;
+    }
+  }
+  return content.replace(/^---\n[\s\S]*?\n---\n/, `---\n${newFm}\n---\n`);
+}
+
 export default class PARAHubPlugin extends Plugin {
   settings: PARAHubSettings;
   private mcpServer: MCPServer | null = null;
@@ -151,122 +175,132 @@ export default class PARAHubPlugin extends Plugin {
   }
 
   async loadTasks(projectPath: string): Promise<PARATask[]> {
-    const filePath = normalizePath(`${projectPath}/Tasks/tasks.md`);
-    const file = this.app.vault.getAbstractFileByPath(filePath);
-    if (!file || !(file instanceof TFile)) return [];
+    const folderPath = normalizePath(`${projectPath}/Tasks`);
+    const folder = this.app.vault.getAbstractFileByPath(folderPath);
+    if (!folder || !(folder instanceof TFolder)) return [];
 
-    const content = await this.app.vault.read(file);
-    const charToId = new Map(this.settings.taskStatuses.map((s) => [s.char, s.id]));
     const tasks: PARATask[] = [];
+    for (const file of folder.children) {
+      if (!(file instanceof TFile) || file.extension !== "md" || file.basename === "_index") continue;
 
-    content.split("\n").forEach((line, index) => {
-      const match = line.match(/^- \[(.)\] (.+)$/);
-      if (!match) return;
-      const statusId = charToId.get(match[1]) ?? "todo";
-      const rawText = match[2];
+      const content = await this.app.vault.read(file);
+      const fmMatch = content.match(/^---\n([\s\S]*?)\n---/);
+      const frontmatter: Record<string, any> = {};
 
-      const blockedMatch = rawText.match(/\[blocked::([^\]]+)\]/);
-      const assigneesMatch = rawText.match(/\[assignees::([^\]]*)\]/);
-      const dueMatch = rawText.match(/\[due::([^\]]+)\]/);
-      const scheduledMatch = rawText.match(/\[scheduled::([^\]]+)\]/);
-      const assignees = assigneesMatch
-        ? assigneesMatch[1].split(",").map((s) => s.trim()).filter(Boolean)
+      if (fmMatch) {
+        const lines = fmMatch[1].split("\n");
+        for (const line of lines) {
+          const [key, ...rest] = line.split(":");
+          if (key && rest.length) {
+            const val = rest.join(":").trim();
+            if (val.startsWith('"') && val.endsWith('"')) {
+              frontmatter[key.trim()] = val.slice(1, -1);
+            } else if (val === "true") {
+              frontmatter[key.trim()] = true;
+            } else if (val === "false") {
+              frontmatter[key.trim()] = false;
+            } else {
+              frontmatter[key.trim()] = val;
+            }
+          }
+        }
+      }
+
+      const body = content.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+      const assignees = frontmatter.assignees
+        ? (typeof frontmatter.assignees === "string" ? frontmatter.assignees.split(",").map((s) => s.trim()) : frontmatter.assignees)
         : undefined;
 
-      const text = rawText
-        .replace(/\s*\[blocked::[^\]]*\]/g, "")
-        .replace(/\s*\[assignees::[^\]]*\]/g, "")
-        .replace(/\s*\[due::[^\]]*\]/g, "")
-        .replace(/\s*\[scheduled::[^\]]*\]/g, "")
-        .trim();
-
       tasks.push({
-        id: `${filePath}:${index}`,
-        text,
-        blockedBy: blockedMatch?.[1].trim(),
+        id: file.path,
+        text: frontmatter.title || file.basename,
+        status: frontmatter.status || "todo",
+        blockedBy: frontmatter.blockedBy,
         assignees: assignees?.length ? assignees : undefined,
-        dueDate: dueMatch?.[1].trim(),
-        scheduledDate: scheduledMatch?.[1].trim(),
-        status: statusId,
+        dueDate: frontmatter.dueDate,
+        scheduledDate: frontmatter.scheduledDate,
         project: projectPath,
-        filePath,
-        line: index,
+        filePath: file.path,
+        line: 0,
       });
-    });
+    }
 
     return tasks;
   }
 
   async createTask(projectPath: string, text: string, statusId?: string): Promise<void> {
     const folderPath = normalizePath(`${projectPath}/Tasks`);
-    const filePath = normalizePath(`${folderPath}/tasks.md`);
     await this.app.vault.createFolder(folderPath).catch(() => {});
-    const char = statusId
-      ? (this.settings.taskStatuses.find((s) => s.id === statusId)?.char ?? " ")
-      : " ";
-    const newLine = `- [${char}] ${text}\n`;
-    const file = this.app.vault.getAbstractFileByPath(filePath);
-    if (!file) {
-      await this.app.vault.create(filePath, newLine);
-    } else if (file instanceof TFile) {
-      const content = await this.app.vault.read(file);
-      await this.app.vault.modify(file, content.trimEnd() + "\n" + newLine);
-    }
+
+    const safeName = text.substring(0, 50).replace(/[\\/:*?"<>|]/g, "-").trim();
+    const timestamp = Date.now();
+    const fileName = `${safeName}-${timestamp}.md`;
+    const filePath = normalizePath(`${folderPath}/${fileName}`);
+
+    const status = statusId || "todo";
+    const content = `---\ntitle: "${text}"\nstatus: ${status}\ncreated: ${new Date().toISOString().split("T")[0]}\n---\n\n`;
+    await this.app.vault.create(filePath, content);
   }
 
   async updateTaskStatus(task: PARATask, statusId: string): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(task.filePath);
     if (!file || !(file instanceof TFile)) return;
-    const statusDef = this.settings.taskStatuses.find((s) => s.id === statusId);
-    if (!statusDef) return;
-    const rawText = buildTaskRawText(task.text, task.blockedBy, task.assignees, task.dueDate, task.scheduledDate);
-    const lines = (await this.app.vault.read(file)).split("\n");
-    lines[task.line] = `- [${statusDef.char}] ${rawText}`;
-    await this.app.vault.modify(file, lines.join("\n"));
+    const content = await this.app.vault.read(file);
+    const updated = updateFrontmatter(content, { status: statusId });
+    await this.app.vault.modify(file, updated);
   }
 
   async setTaskBlocker(task: PARATask, blockerText: string): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(task.filePath);
     if (!file || !(file instanceof TFile)) return;
-    const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
-    const lines = (await this.app.vault.read(file)).split("\n");
-    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, blockerText, task.assignees, task.dueDate, task.scheduledDate)}`;
-    await this.app.vault.modify(file, lines.join("\n"));
+    const content = await this.app.vault.read(file);
+    const updated = updateFrontmatter(content, { blockedBy: blockerText });
+    await this.app.vault.modify(file, updated);
   }
 
   async clearTaskBlocker(task: PARATask): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(task.filePath);
     if (!file || !(file instanceof TFile)) return;
-    const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
-    const lines = (await this.app.vault.read(file)).split("\n");
-    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, undefined, task.assignees, task.dueDate, task.scheduledDate)}`;
-    await this.app.vault.modify(file, lines.join("\n"));
+    let content = await this.app.vault.read(file);
+    const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n/);
+    if (fmMatch) {
+      const newFm = fmMatch[1].replace(/^blockedBy:.*$/m, "").replace(/\n\n+/g, "\n").trim();
+      content = content.replace(/^---\n[\s\S]*?\n---\n/, `---\n${newFm}\n---\n`);
+    }
+    await this.app.vault.modify(file, content);
   }
 
   async setTaskAssignees(task: PARATask, assigneeIds: string[]): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(task.filePath);
     if (!file || !(file instanceof TFile)) return;
-    const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
-    const lines = (await this.app.vault.read(file)).split("\n");
-    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, task.blockedBy, assigneeIds.length ? assigneeIds : undefined, task.dueDate, task.scheduledDate)}`;
-    await this.app.vault.modify(file, lines.join("\n"));
+    const content = await this.app.vault.read(file);
+    const value = assigneeIds.length ? assigneeIds.join(", ") : "";
+    const updated = updateFrontmatter(content, { assignees: value });
+    await this.app.vault.modify(file, updated);
   }
 
   async setTaskDueDate(task: PARATask, dueDate: string | undefined): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(task.filePath);
     if (!file || !(file instanceof TFile)) return;
-    const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
-    const lines = (await this.app.vault.read(file)).split("\n");
-    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, task.blockedBy, task.assignees, dueDate, task.scheduledDate)}`;
-    await this.app.vault.modify(file, lines.join("\n"));
+    const content = await this.app.vault.read(file);
+    if (dueDate) {
+      const updated = updateFrontmatter(content, { dueDate });
+      await this.app.vault.modify(file, updated);
+    } else {
+      let newContent = content;
+      const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n/);
+      if (fmMatch) {
+        const newFm = fmMatch[1].replace(/^dueDate:.*$/m, "").replace(/\n\n+/g, "\n").trim();
+        newContent = content.replace(/^---\n[\s\S]*?\n---\n/, `---\n${newFm}\n---\n`);
+      }
+      await this.app.vault.modify(file, newContent);
+    }
   }
 
   async deleteTask(task: PARATask): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(task.filePath);
     if (!file || !(file instanceof TFile)) return;
-    const lines = (await this.app.vault.read(file)).split("\n");
-    lines.splice(task.line, 1);
-    await this.app.vault.modify(file, lines.join("\n"));
+    await this.app.vault.delete(file);
   }
 
   async loadAllTasks(): Promise<PARATask[]> {

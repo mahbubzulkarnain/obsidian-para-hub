@@ -34,6 +34,17 @@ interface KanbanCardProps {
   readonly memberMap: Map<string, TeamMember>;
 }
 
+const STATUS_COLOR: Record<string, string> = {
+  "todo": "#9ca3af",
+  "in-progress": "#3b82f6",
+  "in-review": "#f59e0b",
+  "ready-for-testing": "#8b5cf6",
+  "testing": "#8b5cf6",
+  "on-hold": "#ef4444",
+  "done": "#10b981",
+  "cancelled": "#6b7280",
+};
+
 function KanbanCard({ task, memberMap }: KanbanCardProps) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: task.id,
@@ -69,22 +80,48 @@ function KanbanCard({ task, memberMap }: KanbanCardProps) {
         .filter(Boolean)
         .join(" ")}
     >
-      <div className="para-hub__kanban-card-text">{task.text}</div>
-      {task.blockedBy && (
-        <div className="para-hub__kanban-card-blocker">⬅ {task.blockedBy}</div>
-      )}
-      {assignees.length > 0 && (
-        <div className="para-hub__kanban-card-assignees">
-          {assignees.slice(0, 3).map((m) => (
-            <Avatar key={m.id} member={m} />
-          ))}
-          {assignees.length > 3 && (
-            <span className="para-hub__avatar para-hub__avatar--sm para-hub__avatar--more">
-              +{assignees.length - 3}
-            </span>
-          )}
-        </div>
-      )}
+      {/* Status bar */}
+      <div
+        className="para-hub__kanban-card-status-bar"
+        style={{ backgroundColor: STATUS_COLOR[task.status] ?? "#9ca3af" }}
+      />
+
+      {/* Card content */}
+      <div className="para-hub__kanban-card-content">
+        <div className="para-hub__kanban-card-text">{task.text}</div>
+
+        {/* Blocker badge */}
+        {task.blockedBy && (
+          <div className="para-hub__kanban-card-blocker">
+            <span className="para-hub__kanban-card-blocker-icon">🔒</span>
+            <span className="para-hub__kanban-card-blocker-text">{task.blockedBy}</span>
+          </div>
+        )}
+
+        {/* Due date badge */}
+        {task.dueDate && (
+          <div className="para-hub__kanban-card-due-date">
+            <span className="para-hub__kanban-card-due-icon">📅</span>
+            <span>{task.dueDate}</span>
+          </div>
+        )}
+
+        {/* Footer: assignees */}
+        {assignees.length > 0 && (
+          <div className="para-hub__kanban-card-footer">
+            <div className="para-hub__kanban-card-assignees">
+              {assignees.slice(0, 3).map((m) => (
+                <Avatar key={m.id} member={m} />
+              ))}
+              {assignees.length > 3 && (
+                <span className="para-hub__avatar para-hub__avatar--sm para-hub__avatar--more">
+                  +{assignees.length - 3}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1445,18 +1445,19 @@
 }
 
 .para-hub__kanban-col {
-  flex: 0 0 230px;
+  flex: 0 0 280px;
   display: flex;
   flex-direction: column;
   background: var(--background-secondary);
-  border-radius: var(--radius-m);
-  border: 2px solid transparent;
-  transition: border-color 0.15s, background 0.15s;
+  border-radius: 4px;
+  border: 1px solid var(--background-modifier-border);
+  transition: all 0.15s;
 }
 
 .para-hub__kanban-col--over {
   border-color: var(--interactive-accent);
-  background: color-mix(in srgb, var(--interactive-accent) 5%, var(--background-secondary));
+  background: color-mix(in srgb, var(--interactive-accent) 3%, var(--background-secondary));
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
 .para-hub__kanban-col-header {
@@ -1503,15 +1504,18 @@
 .para-hub__kanban-card {
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  padding: 8px 10px;
+  border-radius: 4px;
   cursor: grab;
   user-select: none;
-  transition: box-shadow 0.1s, opacity 0.1s;
+  transition: all 0.15s;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .para-hub__kanban-card:hover {
-  box-shadow: var(--shadow-s);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.15);
+  border-color: var(--interactive-accent);
 }
 
 .para-hub__kanban-card--dragging {
@@ -1522,13 +1526,84 @@
 }
 
 .para-hub__kanban-card--blocked {
-  border-left: 3px solid var(--color-orange, #f59e0b);
+  opacity: 0.85;
+}
+
+.para-hub__kanban-card-status-bar {
+  height: 3px;
+  flex-shrink: 0;
+}
+
+.para-hub__kanban-card-content {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.para-hub__kanban-card-text {
+  font-size: 0.9em;
+  color: var(--text-normal);
+  line-height: 1.4;
+  font-weight: 500;
+  word-wrap: break-word;
+}
+
+.para-hub__kanban-card-blocker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75em;
+  background: rgba(255, 159, 64, 0.1);
+  color: #f59e0b;
+  padding: 3px 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.para-hub__kanban-card-blocker-icon {
+  flex-shrink: 0;
+}
+
+.para-hub__kanban-card-blocker-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.para-hub__kanban-card-due-date {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75em;
+  background: rgba(59, 130, 246, 0.1);
+  color: #3b82f6;
+  padding: 3px 6px;
+  border-radius: 3px;
+  width: fit-content;
+}
+
+.para-hub__kanban-card-due-icon {
+  flex-shrink: 0;
+}
+
+.para-hub__kanban-card-footer {
+  display: flex;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--background-modifier-border);
+  margin-top: 4px;
+}
+
+.para-hub__kanban-card-assignees {
+  display: flex;
+  gap: 2px;
 }
 
 /* Drop placeholder — ghost card shown in target column while dragging */
 .para-hub__kanban-drop-placeholder {
   border: 2px dashed var(--interactive-accent);
-  border-radius: var(--radius-s);
+  border-radius: 4px;
   padding: 8px 10px;
   background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
   animation: para-hub-placeholder-in 0.12s ease;
@@ -1546,21 +1621,6 @@
 @keyframes para-hub-placeholder-in {
   from { opacity: 0; transform: scaleY(0.85); }
   to   { opacity: 1; transform: scaleY(1); }
-}
-
-.para-hub__kanban-card-text {
-  font-size: 0.875em;
-  color: var(--text-normal);
-  line-height: 1.4;
-}
-
-.para-hub__kanban-card-blocker {
-  font-size: 0.75em;
-  color: var(--color-orange, #f59e0b);
-  margin-top: 4px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Kanban column footer — add task */

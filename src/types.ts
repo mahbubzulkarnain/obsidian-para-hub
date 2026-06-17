@@ -99,6 +99,42 @@ export interface TaskAttachment {
   createdAt: string;
 }
 
+export interface ChangeRequest {
+  id: string;
+  title: string;
+  status: "draft" | "submitted" | "approved" | "implementing" | "closed" | "rejected";
+  priority: "low" | "medium" | "high" | "critical";
+  impact: "low" | "medium" | "high" | "critical";
+  requester: string;
+  owner: string;
+  approver?: string;
+  createdAt: string;
+  submittedAt?: string;
+  approvedAt?: string;
+  proposedStartDate?: string;
+
+  // Content
+  businessJustification: string;
+  affectedSystems?: string[];
+  risk?: string;
+  downtime?: string;
+  implementationPlan?: string;
+  rollbackPlan?: string;
+
+  // Approval
+  approvalStatus: "pending" | "approved" | "rejected" | "modifications_requested";
+  approvalComments?: string;
+
+  // Linking
+  linkedTasks?: string[];
+  linkedRequirement?: string;
+  relatedCRs?: string[];
+
+  // Tracking
+  filePath: string;
+  updatedAt: string;
+}
+
 export type AIProvider = "anthropic" | "openai" | "ollama" | "claude-code";
 
 export interface PARAHubSettings {

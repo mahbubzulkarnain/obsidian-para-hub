@@ -2,7 +2,7 @@ import { App, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile, TFolder, 
 import { MCPServer } from "./mcp/MCPServer";
 import { MOMFormModal } from "./MOMFormModal";
 import { PARAHubView, PARA_HUB_VIEW_TYPE } from "./PARAHubView";
-import { AIProvider, BUILTIN_STATUS_IDS, DEFAULT_SETTINGS, DEFAULT_STATUSES, FolderEntry, InboxFile, MOMFormData, PARAHubSettings, PARAProject, PARATask, PARATaskStatus, TeamMember } from "./types";
+import { AIProvider, BUILTIN_STATUS_IDS, ChangeRequest, DEFAULT_SETTINGS, DEFAULT_STATUSES, FolderEntry, InboxFile, MOMFormData, PARAHubSettings, PARAProject, PARATask, PARATaskStatus, TeamMember } from "./types";
 import { buildMOMMarkdown } from "./utils";
 
 type FolderSettingKey = "projectsFolder" | "areasFolder" | "resourcesFolder" | "archiveFolder" | "inboxFolder";
@@ -405,6 +405,180 @@ export default class PARAHubPlugin extends Plugin {
     const content = `---\n${fmStr}\n---\n\n## Info\n\n- **Name:** ${member.name}\n${member.role ? `- **Role:** ${member.role}\n` : ""}${member.email ? `- **Email:** ${member.email}\n` : ""}${member.phone ? `- **Phone:** ${member.phone}\n` : ""}${member.notes ? `- **Notes:** ${member.notes}\n` : ""}\n\n## Tasks\n\n(Member tasks will be listed here)\n`;
     await this.app.vault.create(filePath, content);
     return filePath;
+  }
+
+  async createChangeRequest(title: string, requester: string, owner: string): Promise<string> {
+    const folderPath = normalizePath("ChangeRequests");
+    await this.app.vault.createFolder(folderPath).catch(() => {});
+
+    const crId = `CR-${Date.now().toString(36).toUpperCase()}`;
+    const safeName = title.substring(0, 50).replace(/[\\/:*?"<>|]/g, "-").trim();
+    const fileName = `${crId}-${safeName}.md`;
+    const filePath = normalizePath(`${folderPath}/${fileName}`);
+
+    const now = new Date().toISOString().split("T")[0];
+    const fm = {
+      id: crId,
+      title,
+      status: "draft",
+      priority: "medium",
+      impact: "medium",
+      requester,
+      owner,
+      createdAt: now,
+      updatedAt: now,
+      approvalStatus: "pending",
+    };
+
+    const fmStr = Object.entries(fm)
+      .map(([k, v]) => {
+        if (typeof v === "string") return `${k}: "${v}"`;
+        return `${k}: ${v}`;
+      })
+      .join("\n");
+
+    const content = `---\n${fmStr}\n---\n\n## Business Justification\n\n(Add justification here)\n\n## Impact Analysis\n\n- **Affected Systems:** \n- **Risk Level:** \n- **Downtime:** \n\n## Implementation Plan\n\n(Step-by-step plan)\n\n## Rollback Plan\n\n(How to revert if fails)\n`;
+    await this.app.vault.create(filePath, content);
+    return filePath;
+  }
+
+  async loadChangeRequests(): Promise<ChangeRequest[]> {
+    const folderPath = normalizePath("ChangeRequests");
+    const folder = this.app.vault.getAbstractFileByPath(folderPath);
+    if (!folder || !(folder instanceof TFolder)) return [];
+
+    const crs: ChangeRequest[] = [];
+    for (const file of folder.children) {
+      if (!(file instanceof TFile) || file.extension !== "md") continue;
+
+      const content = await this.app.vault.read(file);
+      const fmMatch = content.match(/^---\n([\s\S]*?)\n---/);
+      const frontmatter: Record<string, any> = {};
+
+      if (fmMatch) {
+        const lines = fmMatch[1].split("\n");
+        for (const line of lines) {
+          const [key, ...rest] = line.split(":");
+          if (key && rest.length) {
+            const val = rest.join(":").trim();
+            if (val.startsWith('"') && val.endsWith('"')) {
+              frontmatter[key.trim()] = val.slice(1, -1);
+            } else {
+              frontmatter[key.trim()] = val;
+            }
+          }
+        }
+      }
+
+      crs.push({
+        id: frontmatter.id || file.basename,
+        title: frontmatter.title || file.basename,
+        status: frontmatter.status || "draft",
+        priority: frontmatter.priority || "medium",
+        impact: frontmatter.impact || "medium",
+        requester: frontmatter.requester || "",
+        owner: frontmatter.owner || "",
+        approver: frontmatter.approver,
+        createdAt: frontmatter.createdAt || new Date().toISOString().split("T")[0],
+        submittedAt: frontmatter.submittedAt,
+        approvedAt: frontmatter.approvedAt,
+        proposedStartDate: frontmatter.proposedStartDate,
+        businessJustification: frontmatter.businessJustification || "",
+        affectedSystems: (frontmatter.affectedSystems || "").split(",").map((s: string) => s.trim()).filter(Boolean),
+        risk: frontmatter.risk,
+        downtime: frontmatter.downtime,
+        implementationPlan: frontmatter.implementationPlan,
+        rollbackPlan: frontmatter.rollbackPlan,
+        approvalStatus: frontmatter.approvalStatus || "pending",
+        approvalComments: frontmatter.approvalComments,
+        linkedTasks: (frontmatter.linkedTasks || "").split(",").map((s: string) => s.trim()).filter(Boolean),
+        linkedRequirement: frontmatter.linkedRequirement,
+        relatedCRs: (frontmatter.relatedCRs || "").split(",").map((s: string) => s.trim()).filter(Boolean),
+        filePath: file.path,
+        updatedAt: frontmatter.updatedAt || new Date().toISOString().split("T")[0],
+      });
+    }
+
+    return crs;
+  }
+
+  async updateChangeRequest(cr: ChangeRequest, updates: Partial<ChangeRequest>): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(cr.filePath);
+    if (!file || !(file instanceof TFile)) return;
+    const content = await this.app.vault.read(file);
+
+    const updated = {
+      ...cr,
+      ...updates,
+      updatedAt: new Date().toISOString().split("T")[0],
+    };
+
+    const fm = {
+      id: updated.id,
+      title: updated.title,
+      status: updated.status,
+      priority: updated.priority,
+      impact: updated.impact,
+      requester: updated.requester,
+      owner: updated.owner,
+      ...(updated.approver && { approver: updated.approver }),
+      createdAt: updated.createdAt,
+      ...(updated.submittedAt && { submittedAt: updated.submittedAt }),
+      ...(updated.approvedAt && { approvedAt: updated.approvedAt }),
+      ...(updated.proposedStartDate && { proposedStartDate: updated.proposedStartDate }),
+      ...(updated.businessJustification && { businessJustification: updated.businessJustification }),
+      ...(updated.affectedSystems?.length && { affectedSystems: updated.affectedSystems.join(", ") }),
+      ...(updated.risk && { risk: updated.risk }),
+      ...(updated.downtime && { downtime: updated.downtime }),
+      ...(updated.implementationPlan && { implementationPlan: updated.implementationPlan }),
+      ...(updated.rollbackPlan && { rollbackPlan: updated.rollbackPlan }),
+      approvalStatus: updated.approvalStatus,
+      ...(updated.approvalComments && { approvalComments: updated.approvalComments }),
+      ...(updated.linkedTasks?.length && { linkedTasks: updated.linkedTasks.join(", ") }),
+      ...(updated.linkedRequirement && { linkedRequirement: updated.linkedRequirement }),
+      ...(updated.relatedCRs?.length && { relatedCRs: updated.relatedCRs.join(", ") }),
+      updatedAt: updated.updatedAt,
+    };
+
+    const fmStr = Object.entries(fm)
+      .map(([k, v]) => {
+        if (typeof v === "string") return `${k}: "${v}"`;
+        return `${k}: ${v}`;
+      })
+      .join("\n");
+
+    const newContent = content.replace(/^---\n[\s\S]*?\n---\n/, `---\n${fmStr}\n---\n`);
+    await this.app.vault.modify(file, newContent);
+  }
+
+  async approveChangeRequest(cr: ChangeRequest, approver: string, comments: string): Promise<void> {
+    const now = new Date().toISOString().split("T")[0];
+    await this.updateChangeRequest(cr, {
+      status: "approved",
+      approver,
+      approvalStatus: "approved",
+      approvalComments: comments,
+      approvedAt: now,
+    });
+
+    // Auto-create linked tasks from implementation plan
+    if (cr.owner && cr.implementationPlan) {
+      const taskTitle = `Implement: ${cr.title}`;
+      const taskData = {
+        description: cr.implementationPlan,
+        priority: cr.priority as any,
+        dueDate: cr.proposedStartDate,
+        assignees: [cr.owner],
+        labels: ["CR-Implementation"],
+      };
+      const projects = await this.loadProjects();
+      if (projects.length > 0) {
+        const taskPath = await this.createTask(projects[0].path, taskTitle, "in-progress", taskData);
+        // Link CR to task
+        const taskId = taskPath.split("/").pop()?.replace(".md", "") || "";
+        await this.updateChangeRequest(cr, { linkedTasks: [...(cr.linkedTasks || []), taskId] });
+      }
+    }
   }
 
   async loadAllTasks(): Promise<PARATask[]> {

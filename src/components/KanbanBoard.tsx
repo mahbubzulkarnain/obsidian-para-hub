@@ -92,7 +92,7 @@ function KanbanCard({ task, memberMap, onEdit, onDelete }: KanbanCardProps) {
 
       {/* Card content */}
       <div className="para-hub__kanban-card-content">
-        <div className="para-hub__kanban-card-text">{task.text}</div>
+        <div className="para-hub__kanban-card-text">{task.title}</div>
 
         {/* Blocker badge */}
         {task.blockedBy && (
@@ -151,7 +151,7 @@ function KanbanCard({ task, memberMap, onEdit, onDelete }: KanbanCardProps) {
 function DropPlaceholder({ task }: { task: PARATask }) {
   return (
     <div className="para-hub__kanban-drop-placeholder">
-      <div className="para-hub__kanban-drop-placeholder-text">{task.text}</div>
+      <div className="para-hub__kanban-drop-placeholder-text">{task.title}</div>
     </div>
   );
 }
@@ -314,7 +314,7 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
   };
 
   const handleDeleteTask = async (task: PARATask) => {
-    if (confirm(`Delete task "${task.text}"?`)) {
+    if (confirm(`Delete task "${task.title}"?`)) {
       await plugin.deleteTask(task);
       await refresh();
     }

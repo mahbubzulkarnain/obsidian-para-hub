@@ -68,7 +68,7 @@ function DayCell({ date, tasks, isToday, isSelected, onClick }: DayCellProps) {
         <div className="para-hub__cal-cell-tasks">
           {visible.map((t) => (
             <span key={t.id} className={`para-hub__cal-chip ${statusDotClass(t.status)}`}>
-              {t.text}
+              {t.title}
             </span>
           ))}
           {overflow > 0 && (
@@ -128,7 +128,7 @@ function DayPanel({ dateStr, tasks, projectMap, statuses, plugin, onTaskUpdated 
                     onClick={() => openTask(task)}
                     title="Buka file task"
                   >
-                    {task.text}
+                    {task.title}
                   </button>
                   <span className="para-hub__cal-panel-proj">{projName}</span>
                 </div>

@@ -30,15 +30,73 @@ export interface PARAProject {
 
 export interface PARATask {
   id: string;
-  text: string;
+  title: string;
+  description?: string;
   status: string;
-  blockedBy?: string;
-  assignees?: string[];
+  priority?: "low" | "medium" | "high" | "urgent";
   project: string;
   filePath: string;
   line: number;
+
+  // People
+  assignees?: string[];
+  reporter?: string;
+  watchers?: string[];
+
+  // Dates
+  createdAt: string;
+  updatedAt: string;
   dueDate?: string;
+  startDate?: string;
   scheduledDate?: string;
+  reminderDate?: string;
+
+  // Time tracking
+  timeEstimate?: number; // in minutes
+  timeSpent?: number; // in minutes
+  progress?: number; // 0-100
+
+  // Planning & estimation
+  storyPoints?: number;
+  checklist?: ChecklistItem[];
+
+  // Relationships
+  parentTask?: string;
+  subtasks?: string[];
+  blockedBy?: string;
+  blocks?: string[];
+  relatedTasks?: { taskId: string; type: "blocks" | "relates_to" | "duplicates" }[];
+  components?: string[];
+  labels?: string[];
+  epicLink?: string;
+
+  // Rich content
+  comments?: TaskComment[];
+  attachments?: TaskAttachment[];
+
+  // Custom fields
+  customFields?: Record<string, any>;
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  completed: boolean;
+}
+
+export interface TaskComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface TaskAttachment {
+  id: string;
+  name: string;
+  path: string;
+  size: number;
+  createdAt: string;
 }
 
 export type AIProvider = "anthropic" | "openai" | "ollama" | "claude-code";

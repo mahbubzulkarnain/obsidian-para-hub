@@ -13,7 +13,7 @@ interface TaskEditModalProps {
 }
 
 function TaskEditForm({ task, plugin, project, onSave }: TaskEditModalProps) {
-  const [title, setTitle] = useState(task.text);
+  const [title, setTitle] = useState(task.title);
   const [status, setStatus] = useState(task.status);
   const [dueDate, setDueDate] = useState(task.dueDate || "");
   const [assignees, setAssignees] = useState(new Set(task.assignees ?? []));
@@ -31,7 +31,7 @@ function TaskEditForm({ task, plugin, project, onSave }: TaskEditModalProps) {
   };
 
   const handleSave = async () => {
-    if (task.text !== title) {
+    if (task.title !== title) {
       const file = plugin.app.vault.getAbstractFileByPath(task.filePath);
       if (file && file instanceof (plugin.app.vault.constructor as any).TFile) {
         const content = await plugin.app.vault.read(file as any);
@@ -111,8 +111,8 @@ function TaskEditForm({ task, plugin, project, onSave }: TaskEditModalProps) {
         <select value={blockedBy} onChange={(e) => setBlockedBy(e.target.value)} className="para-hub__task-edit-select">
           <option value="">None</option>
           {otherTasks.map((t: PARATask) => (
-            <option key={t.id} value={t.text}>
-              {t.text}
+            <option key={t.id} value={t.title}>
+              {t.title}
             </option>
           ))}
         </select>

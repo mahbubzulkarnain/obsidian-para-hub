@@ -75,9 +75,9 @@ function BlockerPicker({ candidates, statusMap, onSelect, onClose }: BlockerPick
       {candidates.length === 0 ? (
         <div className="para-hub__blocker-picker-empty">Tidak ada task lain.</div>
       ) : candidates.map((t) => (
-        <button key={t.id} type="button" className="para-hub__blocker-option" onClick={() => onSelect(t.text)}>
+        <button key={t.id} type="button" className="para-hub__blocker-option" onClick={() => onSelect(t.title)}>
           <span className="para-hub__blocker-option-icon">{statusMap.get(t.status)?.icon ?? "○"}</span>
-          <span className="para-hub__blocker-option-text">{t.text}</span>
+          <span className="para-hub__blocker-option-text">{t.title}</span>
         </button>
       ))}
     </div>
@@ -273,7 +273,7 @@ export function TaskList({ plugin, project }: TaskListProps) {
           const statusDef = statusMap.get(task.status) ?? statuses[0];
           const blockerCandidates = tasks.filter((t) => t.id !== task.id && !TERMINAL_STATUS_IDS.includes(t.status));
           const blockerResolved = task.blockedBy
-            ? tasks.some((t) => t.text === task.blockedBy && TERMINAL_STATUS_IDS.includes(t.status))
+            ? tasks.some((t) => t.title === task.blockedBy && TERMINAL_STATUS_IDS.includes(t.status))
             : false;
           const taskAssignees = (task.assignees ?? []).map((id) => memberMap.get(id)).filter(Boolean) as TeamMember[];
 
@@ -301,7 +301,7 @@ export function TaskList({ plugin, project }: TaskListProps) {
               {/* Body */}
               <div className="para-hub__task-body">
                 <div className="para-hub__task-text-row">
-                  <span className="para-hub__task-text">{task.text}</span>
+                  <span className="para-hub__task-text">{task.title}</span>
                   {/* Assignee avatars */}
                   {taskAssignees.length > 0 && (
                     <div className="para-hub__task-assignees">

@@ -45,7 +45,7 @@ export function WeeklyReview({ plugin, onNavigate }: WeeklyReviewProps) {
       .map((p) => {
         const active = p.tasks.filter((t) => !TERMINAL.includes(t.status));
         if (!active.length) return null;
-        return `### ${p.name}\n${active.map((t) => `- [ ] ${t.text}`).join("\n")}`;
+        return `### ${p.name}\n${active.map((t) => `- [ ] ${t.title}`).join("\n")}`;
       })
       .filter(Boolean)
       .join("\n\n");
@@ -157,7 +157,7 @@ export function WeeklyReview({ plugin, onNavigate }: WeeklyReviewProps) {
                 {blocked.map((t) => (
                   <div key={t.id} className="para-hub__review-blocked">
                     <span className="para-hub__review-blocked-icon">⬅</span>
-                    <span><strong>{t.text}</strong></span>
+                    <span><strong>{t.title}</strong></span>
                     <span className="para-hub__review-blocked-by">blocked by: {t.blockedBy}</span>
                   </div>
                 ))}

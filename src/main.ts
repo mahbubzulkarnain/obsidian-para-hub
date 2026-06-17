@@ -208,28 +208,56 @@ export default class PARAHubPlugin extends Plugin {
       }
 
       const body = content.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
-      const assignees = frontmatter.assignees
-        ? (typeof frontmatter.assignees === "string" ? frontmatter.assignees.split(",").map((s) => s.trim()) : frontmatter.assignees)
-        : undefined;
+
+      const parseList = (val: any) => typeof val === "string" ? val.split(",").map((s: string) => s.trim()).filter(Boolean) : Array.isArray(val) ? val : [];
+      const parseNumber = (val: any) => typeof val === "number" ? val : typeof val === "string" ? parseInt(val) : undefined;
 
       tasks.push({
         id: file.path,
-        text: frontmatter.title || file.basename,
+        title: frontmatter.title || file.basename,
+        description: frontmatter.description,
         status: frontmatter.status || "todo",
-        blockedBy: frontmatter.blockedBy,
-        assignees: assignees?.length ? assignees : undefined,
-        dueDate: frontmatter.dueDate,
-        scheduledDate: frontmatter.scheduledDate,
+        priority: frontmatter.priority || "medium",
         project: projectPath,
         filePath: file.path,
         line: 0,
+
+        // People
+        assignees: parseList(frontmatter.assignees),
+        reporter: frontmatter.reporter,
+        watchers: parseList(frontmatter.watchers),
+
+        // Dates
+        createdAt: frontmatter.createdAt || frontmatter.created || new Date().toISOString().split("T")[0],
+        updatedAt: frontmatter.updatedAt || new Date().toISOString().split("T")[0],
+        dueDate: frontmatter.dueDate,
+        startDate: frontmatter.startDate,
+        scheduledDate: frontmatter.scheduledDate,
+        reminderDate: frontmatter.reminderDate,
+
+        // Time tracking
+        timeEstimate: parseNumber(frontmatter.timeEstimate),
+        timeSpent: parseNumber(frontmatter.timeSpent),
+        progress: parseNumber(frontmatter.progress),
+
+        // Planning
+        storyPoints: parseNumber(frontmatter.storyPoints),
+
+        // Relationships
+        parentTask: frontmatter.parentTask,
+        subtasks: parseList(frontmatter.subtasks),
+        blockedBy: frontmatter.blockedBy,
+        blocks: parseList(frontmatter.blocks),
+        components: parseList(frontmatter.components),
+        labels: parseList(frontmatter.labels),
+        epicLink: frontmatter.epicLink,
       });
     }
 
     return tasks;
   }
 
-  async createTask(projectPath: string, text: string, statusId?: string): Promise<void> {
+  async createTask(projectPath: string, text: string, statusId?: string, taskData?: Partial<PARATask>): Promise<string> {
     const folderPath = normalizePath(`${projectPath}/Tasks`);
     await this.app.vault.createFolder(folderPath).catch(() => {});
 
@@ -238,9 +266,34 @@ export default class PARAHubPlugin extends Plugin {
     const fileName = `${safeName}-${timestamp}.md`;
     const filePath = normalizePath(`${folderPath}/${fileName}`);
 
+    const now = new Date().toISOString().split("T")[0];
     const status = statusId || "todo";
-    const content = `---\ntitle: "${text}"\nstatus: ${status}\ncreated: ${new Date().toISOString().split("T")[0]}\n---\n\n`;
+
+    const fm = {
+      title: text,
+      status,
+      priority: taskData?.priority || "medium",
+      createdAt: now,
+      updatedAt: now,
+      ...(taskData?.description && { description: taskData.description }),
+      ...(taskData?.dueDate && { dueDate: taskData.dueDate }),
+      ...(taskData?.startDate && { startDate: taskData.startDate }),
+      ...(taskData?.storyPoints && { storyPoints: taskData.storyPoints }),
+      ...(taskData?.timeEstimate && { timeEstimate: taskData.timeEstimate }),
+      ...(taskData?.assignees?.length && { assignees: taskData.assignees.join(", ") }),
+      ...(taskData?.labels?.length && { labels: taskData.labels.join(", ") }),
+    };
+
+    const fmStr = Object.entries(fm)
+      .map(([k, v]) => {
+        if (typeof v === "string") return `${k}: "${v}"`;
+        return `${k}: ${v}`;
+      })
+      .join("\n");
+
+    const content = `---\n${fmStr}\n---\n\n`;
     await this.app.vault.create(filePath, content);
+    return filePath;
   }
 
   async updateTaskStatus(task: PARATask, statusId: string): Promise<void> {
@@ -295,6 +348,26 @@ export default class PARAHubPlugin extends Plugin {
         newContent = content.replace(/^---\n[\s\S]*?\n---\n/, `---\n${newFm}\n---\n`);
       }
       await this.app.vault.modify(file, newContent);
+    }
+  }
+
+  async updateTaskField(task: PARATask, field: string, value: any): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(task.filePath);
+    if (!file || !(file instanceof TFile)) return;
+    const content = await this.app.vault.read(file);
+
+    if (value === undefined || value === null || value === "") {
+      let newContent = content;
+      const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n/);
+      if (fmMatch) {
+        const newFm = fmMatch[1].replace(new RegExp(`^${field}:.*$`, "m"), "").replace(/\n\n+/g, "\n").trim();
+        newContent = content.replace(/^---\n[\s\S]*?\n---\n/, `---\n${newFm}\n---\n`);
+      }
+      await this.app.vault.modify(file, newContent);
+    } else {
+      const formatted = Array.isArray(value) ? value.join(", ") : typeof value === "string" ? `"${value}"` : value;
+      const updated = updateFrontmatter(content, { [field]: formatted });
+      await this.app.vault.modify(file, updated);
     }
   }
 

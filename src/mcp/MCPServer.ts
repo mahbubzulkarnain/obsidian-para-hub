@@ -234,7 +234,7 @@ export class MCPServer {
           const s = statuses.find((s) => s.id === t.status);
           const assignees = t.assignees?.length ? ` 👤 ${t.assignees.join(", ")}` : "";
           const blocked = t.blockedBy ? ` ⬅ ${t.blockedBy}` : "";
-          return `- ${s?.icon ?? "○"} ${t.text}${assignees}${blocked}`;
+          return `- ${s?.icon ?? "○"} ${t.title}${assignees}${blocked}`;
         });
         return text(`## ${found.name}\n\n${lines.join("\n")}`);
       }

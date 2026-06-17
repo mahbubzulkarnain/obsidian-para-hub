@@ -196,6 +196,11 @@ export function TaskList({ plugin, project }: TaskListProps) {
     await refresh();
   };
 
+  const saveDueDate = async (task: PARATask, dueDate: string | undefined) => {
+    await plugin.setTaskDueDate(task, dueDate);
+    await refresh();
+  };
+
   const removeTask = async (task: PARATask) => {
     await plugin.deleteTask(task);
     await refresh();
@@ -311,6 +316,23 @@ export function TaskList({ plugin, project }: TaskListProps) {
 
               {/* Actions */}
               <div className="para-hub__task-actions">
+                {/* Due date */}
+                {task.dueDate ? (
+                  <div className="para-hub__due-chip-wrap">
+                    <span className="para-hub__due-chip" title="Due date">📅 {task.dueDate}</span>
+                    <button type="button" className="para-hub__due-chip-clear"
+                      onClick={() => saveDueDate(task, undefined)} title="Hapus due date">×</button>
+                  </div>
+                ) : (
+                  <input
+                    type="date"
+                    className="para-hub__due-input"
+                    title="Set due date"
+                    value=""
+                    onChange={(e) => { if (e.target.value) saveDueDate(task, e.target.value); }}
+                  />
+                )}
+
                 {/* Assignee button */}
                 <div className="para-hub__blocker-wrapper">
                   <button type="button"

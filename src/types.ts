@@ -77,7 +77,7 @@ export interface InboxFile {
   created: number;
 }
 
-export type DashboardTab = "projects" | "kanban" | "areas" | "resources" | "inbox" | "review" | "people";
+export type DashboardTab = "projects" | "kanban" | "calendar" | "areas" | "resources" | "inbox" | "review" | "people";
 
 export interface FolderEntry {
   name: string;

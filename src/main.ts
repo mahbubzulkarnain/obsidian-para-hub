@@ -7,10 +7,12 @@ import { buildMOMMarkdown } from "./utils";
 
 type FolderSettingKey = "projectsFolder" | "areasFolder" | "resourcesFolder" | "archiveFolder" | "inboxFolder";
 
-function buildTaskRawText(text: string, blockedBy?: string, assignees?: string[]): string {
+function buildTaskRawText(text: string, blockedBy?: string, assignees?: string[], dueDate?: string, scheduledDate?: string): string {
   let raw = text;
   if (blockedBy) raw += ` [blocked::${blockedBy}]`;
   if (assignees?.length) raw += ` [assignees::${assignees.join(",")}]`;
+  if (dueDate) raw += ` [due::${dueDate}]`;
+  if (scheduledDate) raw += ` [scheduled::${scheduledDate}]`;
   return raw;
 }
 
@@ -165,6 +167,8 @@ export default class PARAHubPlugin extends Plugin {
 
       const blockedMatch = rawText.match(/\[blocked::([^\]]+)\]/);
       const assigneesMatch = rawText.match(/\[assignees::([^\]]*)\]/);
+      const dueMatch = rawText.match(/\[due::([^\]]+)\]/);
+      const scheduledMatch = rawText.match(/\[scheduled::([^\]]+)\]/);
       const assignees = assigneesMatch
         ? assigneesMatch[1].split(",").map((s) => s.trim()).filter(Boolean)
         : undefined;
@@ -172,6 +176,8 @@ export default class PARAHubPlugin extends Plugin {
       const text = rawText
         .replace(/\s*\[blocked::[^\]]*\]/g, "")
         .replace(/\s*\[assignees::[^\]]*\]/g, "")
+        .replace(/\s*\[due::[^\]]*\]/g, "")
+        .replace(/\s*\[scheduled::[^\]]*\]/g, "")
         .trim();
 
       tasks.push({
@@ -179,6 +185,8 @@ export default class PARAHubPlugin extends Plugin {
         text,
         blockedBy: blockedMatch?.[1].trim(),
         assignees: assignees?.length ? assignees : undefined,
+        dueDate: dueMatch?.[1].trim(),
+        scheduledDate: scheduledMatch?.[1].trim(),
         status: statusId,
         project: projectPath,
         filePath,
@@ -211,7 +219,7 @@ export default class PARAHubPlugin extends Plugin {
     if (!file || !(file instanceof TFile)) return;
     const statusDef = this.settings.taskStatuses.find((s) => s.id === statusId);
     if (!statusDef) return;
-    const rawText = buildTaskRawText(task.text, task.blockedBy, task.assignees);
+    const rawText = buildTaskRawText(task.text, task.blockedBy, task.assignees, task.dueDate, task.scheduledDate);
     const lines = (await this.app.vault.read(file)).split("\n");
     lines[task.line] = `- [${statusDef.char}] ${rawText}`;
     await this.app.vault.modify(file, lines.join("\n"));
@@ -222,7 +230,7 @@ export default class PARAHubPlugin extends Plugin {
     if (!file || !(file instanceof TFile)) return;
     const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
     const lines = (await this.app.vault.read(file)).split("\n");
-    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, blockerText, task.assignees)}`;
+    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, blockerText, task.assignees, task.dueDate, task.scheduledDate)}`;
     await this.app.vault.modify(file, lines.join("\n"));
   }
 
@@ -231,7 +239,7 @@ export default class PARAHubPlugin extends Plugin {
     if (!file || !(file instanceof TFile)) return;
     const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
     const lines = (await this.app.vault.read(file)).split("\n");
-    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, undefined, task.assignees)}`;
+    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, undefined, task.assignees, task.dueDate, task.scheduledDate)}`;
     await this.app.vault.modify(file, lines.join("\n"));
   }
 
@@ -240,7 +248,16 @@ export default class PARAHubPlugin extends Plugin {
     if (!file || !(file instanceof TFile)) return;
     const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
     const lines = (await this.app.vault.read(file)).split("\n");
-    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, task.blockedBy, assigneeIds.length ? assigneeIds : undefined)}`;
+    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, task.blockedBy, assigneeIds.length ? assigneeIds : undefined, task.dueDate, task.scheduledDate)}`;
+    await this.app.vault.modify(file, lines.join("\n"));
+  }
+
+  async setTaskDueDate(task: PARATask, dueDate: string | undefined): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(task.filePath);
+    if (!file || !(file instanceof TFile)) return;
+    const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
+    const lines = (await this.app.vault.read(file)).split("\n");
+    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, task.blockedBy, task.assignees, dueDate, task.scheduledDate)}`;
     await this.app.vault.modify(file, lines.join("\n"));
   }
 

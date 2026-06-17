@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type PARAHubPlugin from "../main";
 import type { DashboardTab, PARAProject } from "../types";
+import { CalendarView } from "./CalendarView";
 import { FolderView } from "./FolderView";
 import { InboxTriage } from "./InboxTriage";
 import { KanbanBoard } from "./KanbanBoard";
@@ -15,6 +16,7 @@ interface DashboardProps {
 const TAB_LABELS: Record<DashboardTab, string> = {
   projects: "Projects",
   kanban: "Kanban",
+  calendar: "Calendar",
   areas: "Areas",
   resources: "Resources",
   inbox: "Inbox",
@@ -64,6 +66,7 @@ export function Dashboard({ plugin }: DashboardProps) {
   const isFullWidth = !showSidebar;
 
   const renderMain = () => {
+    if (tab === "calendar") return <CalendarView plugin={plugin} />;
     if (tab === "inbox") return <InboxTriage plugin={plugin} />;
     if (tab === "review") return <WeeklyReview plugin={plugin} onNavigate={setTab} />;
     if (tab === "people") return <PeopleView plugin={plugin} />;

@@ -13,6 +13,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type PARAHubPlugin from "../main";
 import type { PARAProject, PARATask, PARATaskStatus, TeamMember } from "../types";
+import { TaskCreateModal } from "./TaskCreateModal";
 import { TaskEditModal } from "./TaskEditModal";
 import { getAvatarColor, getInitials } from "../utils";
 
@@ -168,6 +169,11 @@ interface KanbanColumnProps {
   readonly isDropTarget: boolean;
 }
 
+interface KanbanColumnLocalProps extends KanbanColumnProps {
+  readonly plugin: PARAHubPlugin;
+  readonly project: PARAProject;
+}
+
 function KanbanColumn({
   status,
   tasks,
@@ -175,30 +181,17 @@ function KanbanColumn({
   onAddTask,
   onEditTask,
   onDeleteTask,
+  plugin,
+  project,
   draggingTask,
   isDropTarget,
-}: KanbanColumnProps) {
+}: KanbanColumnLocalProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status.id });
-  const [adding, setAdding] = useState(false);
-  const [text, setText] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  const startAdding = () => {
-    setAdding(true);
-    setTimeout(() => inputRef.current?.focus(), 0);
-  };
-
-  const cancel = () => {
-    setAdding(false);
-    setText("");
-  };
-
-  const submit = async () => {
-    const trimmed = text.trim();
-    if (!trimmed) { cancel(); return; }
-    setText("");
-    setAdding(false);
-    await onAddTask(status.id, trimmed);
+  const openAddModal = () => {
+    new TaskCreateModal(plugin.app, plugin, project, status.id, () => {
+      (onAddTask as any)();
+    }).open();
   };
 
   const showPlaceholder =
@@ -239,34 +232,9 @@ function KanbanColumn({
 
       {/* Footer */}
       <div className="para-hub__kanban-col-footer">
-        {adding ? (
-          <div className="para-hub__kanban-add-form">
-            <input
-              ref={inputRef}
-              className="para-hub__kanban-add-input"
-              type="text"
-              placeholder="Nama task..."
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") submit();
-                if (e.key === "Escape") cancel();
-              }}
-            />
-            <div className="para-hub__kanban-add-actions">
-              <button type="button" className="para-hub__kanban-add-confirm" onClick={submit}>
-                Tambah
-              </button>
-              <button type="button" className="para-hub__kanban-add-cancel" onClick={cancel}>
-                ✕
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className="para-hub__kanban-add-btn" onClick={startAdding}>
-            + Tambah task
-          </button>
-        )}
+        <button type="button" className="para-hub__kanban-add-btn" onClick={openAddModal}>
+          + Tambah task
+        </button>
       </div>
     </div>
   );
@@ -374,6 +342,8 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
               onAddTask={handleAddTask}
               onEditTask={handleEditTask}
               onDeleteTask={handleDeleteTask}
+              plugin={plugin}
+              project={project}
               draggingTask={draggingTask}
               isDropTarget={overColumnId === status.id}
             />

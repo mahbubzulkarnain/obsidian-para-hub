@@ -3592,3 +3592,219 @@ button.para-hub__review-stat:hover {
 .para-hub__kanban-card-action-delete:hover {
   color: #ef4444;
 }
+
+/* ─── Task Create Modal ────────────────────────────────────────────────────── */
+
+.para-hub__task-create-modal {
+  padding: 20px;
+  max-width: 600px;
+}
+
+.para-hub__task-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.para-hub__task-create-input-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--background-secondary);
+  border-radius: 4px;
+}
+
+.para-hub__task-create-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.para-hub__task-create-field label {
+  font-weight: 600;
+  font-size: 0.9em;
+  color: var(--text-normal);
+}
+
+.para-hub__task-create-input,
+.para-hub__task-create-select {
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 0.9em;
+}
+
+.para-hub__task-create-input:focus,
+.para-hub__task-create-select:focus {
+  outline: none;
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+}
+
+.para-hub__task-create-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.para-hub__task-create-checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.para-hub__task-create-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+
+.para-hub__task-create-checkbox:hover {
+  background: var(--background-modifier-hover);
+}
+
+.para-hub__task-create-checkbox input[type="checkbox"] {
+  cursor: pointer;
+}
+
+.para-hub__task-create-add-btn {
+  padding: 8px 12px;
+  border: 1px solid var(--interactive-accent);
+  background: transparent;
+  color: var(--interactive-accent);
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.15s;
+}
+
+.para-hub__task-create-add-btn:hover:not(:disabled) {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.para-hub__task-create-add-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.para-hub__task-create-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.para-hub__task-create-list-section h3 {
+  margin: 0;
+  font-size: 0.95em;
+  font-weight: 600;
+  color: var(--text-normal);
+}
+
+.para-hub__task-create-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  padding: 8px;
+  background: var(--background-secondary);
+}
+
+.para-hub__task-create-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  background: var(--background-primary);
+  border-radius: 4px;
+  border: 1px solid var(--background-modifier-border);
+}
+
+.para-hub__task-create-item-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.para-hub__task-create-item-title {
+  font-weight: 500;
+  font-size: 0.9em;
+  color: var(--text-normal);
+  word-break: break-word;
+}
+
+.para-hub__task-create-item-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 0.8em;
+  color: var(--text-faint);
+}
+
+.para-hub__task-create-item-assignees {
+  background: var(--background-modifier-border);
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.para-hub__task-create-item-remove {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  padding: 2px;
+  font-size: 1em;
+  transition: color 0.15s;
+}
+
+.para-hub__task-create-item-remove:hover:not(:disabled) {
+  color: #ef4444;
+}
+
+.para-hub__task-create-item-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.para-hub__task-create-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.para-hub__task-create-save {
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 4px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.para-hub__task-create-save:hover:not(:disabled) {
+  background: var(--interactive-accent-hover);
+}
+
+.para-hub__task-create-save:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

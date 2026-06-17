@@ -358,8 +358,8 @@ export default class PARAHubPlugin extends Plugin {
     if (existing instanceof TFile) {
       await this.openFile(filePath);
     } else {
-      await this.app.vault.create(filePath, markdown);
-      await this.extractAndCreateTasksFromMOM(projectPath, markdown);
+      const contentWithLinks = await this.extractAndCreateTasksFromMOM(projectPath, markdown);
+      await this.app.vault.create(filePath, contentWithLinks);
       await this.openFile(filePath);
     }
   }
@@ -378,14 +378,19 @@ export default class PARAHubPlugin extends Plugin {
     }
   }
 
-  async extractAndCreateTasksFromMOM(projectPath: string, momContent: string): Promise<void> {
-    const actionItemsMatch = momContent.match(/\*\*Action Items:\*\*([\s\S]*?)(?=\n\*\*|\n#|$)/);
-    if (!actionItemsMatch) return;
+  async extractAndCreateTasksFromMOM(projectPath: string, momContent: string): Promise<string> {
+    const actionItemsMatch = momContent.match(/(\*\*Action Items:\*\*)([\s\S]*?)(?=\n\*\*|\n#|$)/);
+    if (!actionItemsMatch) return momContent;
 
-    const actionItemsText = actionItemsMatch[1];
+    const beforeAction = momContent.substring(0, actionItemsMatch.index! + actionItemsMatch[1].length);
+    const actionItemsText = actionItemsMatch[2];
+    const afterAction = momContent.substring(actionItemsMatch.index! + actionItemsMatch[0].length);
+
     const taskRegex = /^[-•]\s*\[?\s*\]?\s*(.+?)(?:\s*\(([^)]*due[^)]*)\))?$/gm;
 
+    const taskLinks: { original: string; withLink: string }[] = [];
     let match;
+
     while ((match = taskRegex.exec(actionItemsText)) !== null) {
       const taskText = match[1].trim();
       if (!taskText) continue;
@@ -410,7 +415,19 @@ export default class PARAHubPlugin extends Plugin {
       const content = `---\ntitle: "${taskText}"\nstatus: ${status}\ncreated: ${new Date().toISOString().split("T")[0]}\n${dueDateLine}---\n\n`;
 
       await this.app.vault.create(filePath, content).catch(() => {});
+
+      const relativePath = filePath.replace(projectPath + "/", "");
+      const originalLine = match[0];
+      const withLink = `${originalLine} [[${relativePath}|🔗]]`;
+      taskLinks.push({ original: originalLine, withLink });
     }
+
+    let updatedActionItems = actionItemsText;
+    for (const { original, withLink } of taskLinks) {
+      updatedActionItems = updatedActionItems.replace(original, withLink);
+    }
+
+    return beforeAction + updatedActionItems + afterAction;
   }
 
   async createSubFolder(parentPath: string, folderName: string): Promise<void> {

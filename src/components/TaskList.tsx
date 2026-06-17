@@ -249,8 +249,8 @@ export function TaskList({ plugin, project }: TaskListProps) {
       await plugin.app.vault.createFolder(`${project.path}/MOM`).catch(() => {});
       const existing = plugin.app.vault.getAbstractFileByPath(filePath);
       if (!existing) {
-        await plugin.app.vault.create(filePath, content);
-        await plugin.extractAndCreateTasksFromMOM(project.path, content);
+        const contentWithLinks = await plugin.extractAndCreateTasksFromMOM(project.path, content);
+        await plugin.app.vault.create(filePath, contentWithLinks);
       }
       await plugin.openFile(filePath);
     } catch (e) {

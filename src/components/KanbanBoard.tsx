@@ -171,6 +171,7 @@ interface KanbanColumnProps {
 interface KanbanColumnLocalProps extends KanbanColumnProps {
   readonly plugin: PARAHubPlugin;
   readonly project: PARAProject;
+  readonly onRefresh: () => Promise<void>;
 }
 
 function KanbanColumn({
@@ -184,13 +185,12 @@ function KanbanColumn({
   project,
   draggingTask,
   isDropTarget,
+  onRefresh,
 }: KanbanColumnLocalProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status.id });
 
   const openAddModal = () => {
-    new TaskModal(plugin.app, plugin, project, status.id, undefined, () => {
-      (onAddTask as any)();
-    }).open();
+    new TaskModal(plugin.app, plugin, project, status.id, undefined, onRefresh).open();
   };
 
   const showPlaceholder =
@@ -345,6 +345,7 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
               project={project}
               draggingTask={draggingTask}
               isDropTarget={overColumnId === status.id}
+              onRefresh={refresh}
             />
           ))}
         </div>

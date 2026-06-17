@@ -169,6 +169,8 @@ export interface InboxFile {
   basename: string;
   path: string;
   created: number;
+  preview: string;
+  wordCount: number;
 }
 
 export type DashboardTab = "projects" | "kanban" | "calendar" | "areas" | "resources" | "inbox" | "review" | "people" | "changes";

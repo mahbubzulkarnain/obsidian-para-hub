@@ -1864,124 +1864,123 @@
 }
 
 /* ─── Inbox Triage ─── */
-.para-hub__inbox {
-  max-width: 760px;
-}
+.para-hub__inbox { max-width: 760px; }
 
 .para-hub__inbox-header {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-bottom: 16px;
+  display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px;
 }
+.para-hub__inbox-title { margin: 0; font-size: 1.2em; font-weight: 600; }
+.para-hub__inbox-count { font-size: 0.82em; color: var(--text-muted); }
 
-.para-hub__inbox-title {
-  margin: 0;
-  font-size: 1.2em;
-  font-weight: 600;
+/* Search */
+.para-hub__inbox-search {
+  width: 100%; padding: 7px 12px; margin-bottom: 16px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-primary); color: var(--text-normal);
+  font-size: 0.9em; font-family: inherit; box-sizing: border-box;
 }
+.para-hub__inbox-search:focus { outline: none; border-color: var(--interactive-accent); }
 
-.para-hub__inbox-count {
-  font-size: 0.82em;
-  color: var(--text-muted);
-}
-
+/* Empty state */
 .para-hub__inbox-empty {
-  color: var(--text-muted);
-  font-size: 0.9em;
-  line-height: 1.6;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 6px; padding: 48px 0; color: var(--text-muted); text-align: center;
+}
+.para-hub__inbox-empty-icon { font-size: 2.5em; }
+.para-hub__inbox-empty-hint { font-size: 0.85em; color: var(--text-faint); }
+.para-hub__inbox-empty kbd {
+  background: var(--background-modifier-border);
+  border-radius: 3px; padding: 1px 5px; font-size: 0.9em;
 }
 
-.para-hub__inbox-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* Date groups */
+.para-hub__inbox-group { margin-bottom: 20px; }
+.para-hub__inbox-group-label {
+  font-size: 0.75em; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--text-muted);
+  margin-bottom: 8px; padding: 0 2px;
 }
 
-.para-hub__inbox-item {
+/* Card */
+.para-hub__inbox-card {
   border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  transition: background 0.1s;
-}
-
-.para-hub__inbox-item:hover {
-  background: var(--background-modifier-hover);
-}
-
-.para-hub__inbox-item-info {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.para-hub__inbox-item-name {
-  flex: 1;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  font-size: 0.9em;
-  font-weight: 500;
-  color: var(--text-accent);
-  text-align: left;
-  padding: 0;
-}
-
-.para-hub__inbox-item-name:hover { text-decoration: underline; }
-
-.para-hub__inbox-item-date {
-  font-size: 0.78em;
-  color: var(--text-faint);
-  flex-shrink: 0;
-}
-
-.para-hub__inbox-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.para-hub__inbox-action-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.para-hub__inbox-action-label {
-  font-size: 0.78em;
-  color: var(--text-faint);
-}
-
-.para-hub__inbox-project-select {
-  font-size: 0.8em;
-  padding: 3px 6px;
-  border-radius: var(--radius-s);
-  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
   background: var(--background-primary);
-  color: var(--text-normal);
-  cursor: pointer;
-  max-width: 160px;
+  margin-bottom: 8px; overflow: hidden;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.para-hub__inbox-card:hover {
+  border-color: var(--interactive-accent-hover);
+  box-shadow: 0 1px 6px rgba(0,0,0,0.07);
 }
 
-.para-hub__inbox-btn {
-  padding: 3px 10px;
-  font-size: 0.78em;
+/* Card header */
+.para-hub__inbox-card-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px 0 14px;
+}
+.para-hub__inbox-card-title {
+  flex: 1; border: none; background: transparent; cursor: pointer;
+  font-size: 0.92em; font-weight: 600; color: var(--text-accent);
+  text-align: left; padding: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.para-hub__inbox-card-title:hover { text-decoration: underline; }
+.para-hub__inbox-card-meta {
+  display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+}
+.para-hub__inbox-card-wordcount {
+  font-size: 0.75em; color: var(--text-faint);
+  background: var(--background-modifier-border);
+  padding: 1px 6px; border-radius: 10px;
+}
+.para-hub__inbox-card-date { font-size: 0.75em; color: var(--text-faint); }
+
+/* Preview */
+.para-hub__inbox-card-preview {
+  font-size: 0.82em; color: var(--text-muted); line-height: 1.5;
+  padding: 5px 14px 0 14px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+
+/* Actions */
+.para-hub__inbox-card-actions {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 8px 14px 10px 14px;
+  border-top: 1px solid var(--background-modifier-border);
+  margin-top: 10px;
+}
+.para-hub__inbox-card-select {
+  font-size: 0.8em; padding: 4px 8px;
   border-radius: var(--radius-s);
   border: 1px solid var(--background-modifier-border);
-  background: transparent;
-  cursor: pointer;
-  color: var(--text-muted);
-  white-space: nowrap;
+  background: var(--background-primary); color: var(--text-normal);
+  cursor: pointer; max-width: 150px;
 }
-
-.para-hub__inbox-btn:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
-.para-hub__inbox-btn--area:hover { border-color: var(--color-blue); color: var(--color-blue); }
-.para-hub__inbox-btn--resource:hover { border-color: var(--color-green); color: var(--color-green); }
-.para-hub__inbox-btn--archive:hover { border-color: var(--text-faint); }
+.para-hub__inbox-card-btn {
+  padding: 4px 10px; font-size: 0.8em;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background: transparent; cursor: pointer;
+  color: var(--text-muted); white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.para-hub__inbox-card-btn--areas:hover {
+  background: rgba(99,102,241,0.08); border-color: #6366f1; color: #6366f1;
+}
+.para-hub__inbox-card-btn--resources:hover {
+  background: rgba(16,185,129,0.08); border-color: #10b981; color: #10b981;
+}
+.para-hub__inbox-card-btn--archive:hover {
+  background: var(--background-modifier-hover); border-color: var(--text-faint); color: var(--text-muted);
+}
+.para-hub__inbox-card-btn--delete {
+  margin-left: auto; color: var(--text-faint);
+}
+.para-hub__inbox-card-btn--delete:hover {
+  background: rgba(239,68,68,0.08); border-color: #ef4444; color: #ef4444;
+}
 
 /* ─── Weekly Review ─── */
 .para-hub__review {

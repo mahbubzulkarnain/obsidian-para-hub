@@ -40,6 +40,19 @@ function updateFrontmatter(content: string, updates: Record<string, any>): strin
   return content.replace(/^---\n[\s\S]*?\n---\n/, `---\n${newFm}\n---\n`);
 }
 
+function extractPreview(content: string): string {
+  const body = content.replace(/^---[\s\S]*?---\n?/, "");
+  for (const line of body.split("\n")) {
+    const text = line.replace(/^#{1,6}\s+/, "").replace(/[*_`>~]/g, "").trim();
+    if (text.length > 2) return text.slice(0, 120);
+  }
+  return "";
+}
+
+function countWords(content: string): number {
+  return content.replace(/^---[\s\S]*?---\n?/, "").trim().split(/\s+/).filter(Boolean).length;
+}
+
 export default class PARAHubPlugin extends Plugin {
   settings: PARAHubSettings;
   private mcpServer: MCPServer | null = null;
@@ -715,10 +728,21 @@ export default class PARAHubPlugin extends Plugin {
   async loadInboxFiles(): Promise<InboxFile[]> {
     const folder = this.app.vault.getAbstractFileByPath(normalizePath(this.settings.inboxFolder));
     if (!folder || !(folder instanceof TFolder)) return [];
-    return folder.children
+    const mdFiles = folder.children
       .filter((f): f is TFile => f instanceof TFile && f.extension === "md")
-      .sort((a, b) => b.stat.ctime - a.stat.ctime)
-      .map((f) => ({ basename: f.basename, path: f.path, created: f.stat.ctime }));
+      .sort((a, b) => b.stat.ctime - a.stat.ctime);
+    return await Promise.all(
+      mdFiles.map(async (f) => {
+        const content = await this.app.vault.cachedRead(f);
+        return {
+          basename: f.basename,
+          path: f.path,
+          created: f.stat.ctime,
+          preview: extractPreview(content),
+          wordCount: countWords(content),
+        };
+      })
+    );
   }
 
   async moveInboxFile(filePath: string, targetFolder: string): Promise<void> {
@@ -726,6 +750,11 @@ export default class PARAHubPlugin extends Plugin {
     if (!(file instanceof TFile)) return;
     await this.app.vault.createFolder(normalizePath(targetFolder)).catch(() => {});
     await this.app.vault.rename(file, normalizePath(`${targetFolder}/${file.name}`));
+  }
+
+  async deleteInboxFile(path: string): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(normalizePath(path));
+    if (file instanceof TFile) await this.app.vault.trash(file, true);
   }
 
   async openFile(path: string): Promise<void> {

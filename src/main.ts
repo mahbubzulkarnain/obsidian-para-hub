@@ -116,6 +116,7 @@ export default class PARAHubPlugin extends Plugin {
       })
     );
 
+
     this.addSettingTab(new PARAHubSettingTab(this.app, this));
   }
 

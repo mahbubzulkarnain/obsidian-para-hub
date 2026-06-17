@@ -163,7 +163,16 @@ export function TaskList({ plugin, project }: TaskListProps) {
     setLoading(false);
   }, [plugin, project.path]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    refresh();
+    const handleDelete = (file: any) => {
+      if (file.extension === "md" && file.path.includes("/Tasks/")) {
+        refresh();
+      }
+    };
+    plugin.app.vault.on("delete", handleDelete);
+    return () => plugin.app.vault.off("delete", handleDelete);
+  }, [refresh, plugin.app.vault]);
 
   const addTask = async () => {
     const text = newTaskText.trim();

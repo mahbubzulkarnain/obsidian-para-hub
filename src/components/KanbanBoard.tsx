@@ -13,8 +13,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type PARAHubPlugin from "../main";
 import type { PARAProject, PARATask, PARATaskStatus, TeamMember } from "../types";
-import { TaskCreateModal } from "./TaskCreateModal";
-import { TaskEditModal } from "./TaskEditModal";
+import { TaskModal } from "./TaskModal";
 import { getAvatarColor, getInitials } from "../utils";
 
 function Avatar({ member }: { member: TeamMember }) {
@@ -189,7 +188,7 @@ function KanbanColumn({
   const { setNodeRef, isOver } = useDroppable({ id: status.id });
 
   const openAddModal = () => {
-    new TaskCreateModal(plugin.app, plugin, project, status.id, () => {
+    new TaskModal(plugin.app, plugin, project, status.id, undefined, () => {
       (onAddTask as any)();
     }).open();
   };
@@ -310,7 +309,7 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
   };
 
   const handleEditTask = (task: PARATask) => {
-    new TaskEditModal(plugin.app, task, plugin, project, refresh).open();
+    new TaskModal(plugin.app, plugin, project, undefined, task, refresh).open();
   };
 
   const handleDeleteTask = async (task: PARATask) => {

@@ -18,6 +18,17 @@ import { getAvatarColor, getInitials } from "../utils";
 
 type DueDateFilter = "all" | "overdue" | "today" | "this-week" | "next-week" | "this-month" | "no-due-date";
 
+type SortField =
+  | "default"
+  | "due-asc" | "due-desc"
+  | "priority-desc" | "priority-asc"
+  | "title-asc" | "title-desc"
+  | "label-asc"
+  | "created-desc" | "created-asc"
+  | "updated-desc" | "updated-asc";
+
+const PRIORITY_ORDER: Record<string, number> = { urgent: 4, high: 3, medium: 2, low: 1 };
+
 function matchesDueDateFilter(dueDate: string | undefined, filter: DueDateFilter): boolean {
   if (filter === "all") return true;
   if (filter === "no-due-date") return !dueDate;
@@ -41,6 +52,50 @@ function matchesDueDateFilter(dueDate: string | undefined, filter: DueDateFilter
     return due.getMonth() === today.getMonth() && due.getFullYear() === today.getFullYear();
   }
   return true;
+}
+
+function sortTasks(tasks: PARATask[], sort: SortField): PARATask[] {
+  if (sort === "default") return tasks;
+  return [...tasks].sort((a, b) => {
+    switch (sort) {
+      case "due-asc":
+        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return a.dueDate.localeCompare(b.dueDate);
+      case "due-desc":
+        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate) return 1;
+        if (!b.dueDate) return -1;
+        return b.dueDate.localeCompare(a.dueDate);
+      case "priority-desc":
+        return (PRIORITY_ORDER[b.priority ?? ""] ?? 0) - (PRIORITY_ORDER[a.priority ?? ""] ?? 0);
+      case "priority-asc":
+        return (PRIORITY_ORDER[a.priority ?? ""] ?? 0) - (PRIORITY_ORDER[b.priority ?? ""] ?? 0);
+      case "title-asc":
+        return a.title.localeCompare(b.title);
+      case "title-desc":
+        return b.title.localeCompare(a.title);
+      case "label-asc": {
+        const la = a.labels?.[0] ?? "";
+        const lb = b.labels?.[0] ?? "";
+        if (!la && !lb) return 0;
+        if (!la) return 1;
+        if (!lb) return -1;
+        return la.localeCompare(lb);
+      }
+      case "created-desc":
+        return b.createdAt.localeCompare(a.createdAt);
+      case "created-asc":
+        return a.createdAt.localeCompare(b.createdAt);
+      case "updated-desc":
+        return b.updatedAt.localeCompare(a.updatedAt);
+      case "updated-asc":
+        return a.updatedAt.localeCompare(b.updatedAt);
+      default:
+        return 0;
+    }
+  });
 }
 
 function Avatar({ member }: { member: TeamMember }) {
@@ -281,6 +336,7 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
   const [filterAssignees, setFilterAssignees] = useState<string[]>([]);
   const [filterDueDate, setFilterDueDate] = useState<DueDateFilter>("all");
   const [filterBlocked, setFilterBlocked] = useState(false);
+  const [sortField, setSortField] = useState<SortField>("default");
 
   const statuses = plugin.settings.taskStatuses;
   const members = plugin.settings.teamMembers;
@@ -365,6 +421,8 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
   const hasAnyFilter = searchQuery || filterAssignees.length > 0 || filterDueDate !== "all" || filterBlocked;
   const hasBlockedTasks = tasks.some(t => t.blockedBy);
 
+  const displayTasks = useMemo(() => sortTasks(filteredTasks, sortField), [filteredTasks, sortField]);
+
   return (
     <div className="para-hub__kanban-wrapper">
       <div className="para-hub__kanban-project-title">{project.name}</div>
@@ -379,6 +437,26 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
+
+        {/* Sort */}
+        <select
+          className="para-hub__kanban-filter-select"
+          value={sortField}
+          onChange={(e) => setSortField(e.target.value as SortField)}
+        >
+          <option value="default">⇅ Default</option>
+          <option value="due-asc">📅 Due Date ↑</option>
+          <option value="due-desc">📅 Due Date ↓</option>
+          <option value="priority-desc">🔥 Priority ↑</option>
+          <option value="priority-asc">🔥 Priority ↓</option>
+          <option value="title-asc">🔤 Judul A-Z</option>
+          <option value="title-desc">🔤 Judul Z-A</option>
+          <option value="label-asc">🏷️ Label A-Z</option>
+          <option value="created-desc">🕐 Terbaru dibuat</option>
+          <option value="created-asc">🕐 Terlama dibuat</option>
+          <option value="updated-desc">✏️ Terbaru diubah</option>
+          <option value="updated-asc">✏️ Terlama diubah</option>
+        </select>
 
         {/* Due Date Filter */}
         <select
@@ -462,7 +540,7 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
             <KanbanColumn
               key={status.id}
               status={status}
-              tasks={filteredTasks.filter((t) => t.status === status.id)}
+              tasks={displayTasks.filter((t) => t.status === status.id)}
               memberMap={memberMap}
               onAddTask={handleAddTask}
               onEditTask={handleEditTask}

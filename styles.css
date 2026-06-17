@@ -3910,15 +3910,24 @@ button.para-hub__review-stat:hover {
 .para-hub__task-modal-input,
 .para-hub__task-modal-textarea,
 .para-hub__task-modal-select {
-  padding: 12px 14px;
+  padding: 11px 13px;
   border: 1px solid var(--background-modifier-border);
   border-radius: 4px;
   background: var(--background-primary);
   color: var(--text-normal);
-  font-size: 1em;
+  font-size: 16px;
   font-family: inherit;
+  font-weight: 400;
   line-height: 1.5;
-  min-height: 38px;
+  letter-spacing: normal;
+  min-height: 44px;
+  box-sizing: border-box;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.para-hub__task-modal-input,
+.para-hub__task-modal-select {
+  height: 44px;
 }
 
 .para-hub__task-modal-select {
@@ -3930,7 +3939,13 @@ button.para-hub__review-stat:hover {
 .para-hub__task-modal-select:focus {
   outline: none;
   border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.para-hub__task-modal-input:hover:not(:focus),
+.para-hub__task-modal-textarea:hover:not(:focus),
+.para-hub__task-modal-select:hover:not(:focus) {
+  border-color: var(--text-muted);
 }
 
 .para-hub__task-modal-input:disabled,
@@ -3943,7 +3958,8 @@ button.para-hub__review-stat:hover {
 
 .para-hub__task-modal-textarea {
   resize: vertical;
-  min-height: 100px;
+  min-height: 120px;
+  height: auto;
 }
 
 .para-hub__task-modal-row {

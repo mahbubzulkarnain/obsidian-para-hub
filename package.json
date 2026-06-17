@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit -p tsconfig.json && node esbuild.config.mjs production",
-    "version": "node version-bump.mjs && git add manifest.json versions.json"
+    "version": "node version-bump.mjs && git add manifest.json versions.json",
+    "release": "npm run build && echo '\\nFile siap di folder dist/:\\n  dist/main.js\\n  dist/manifest.json\\n  dist/styles.css'"
   },
   "keywords": [],
   "author": "Mahbub Zulkarnain",

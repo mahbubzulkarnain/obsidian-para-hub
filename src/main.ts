@@ -1,18 +1,30 @@
-import { App, Modal, Plugin, PluginSettingTab, Setting, TFolder, normalizePath } from "obsidian";
+import { App, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile, TFolder, normalizePath, requestUrl } from "obsidian";
+import { MCPServer } from "./mcp/MCPServer";
+import { MOMFormModal } from "./MOMFormModal";
 import { PARAHubView, PARA_HUB_VIEW_TYPE } from "./PARAHubView";
-import { DEFAULT_SETTINGS, PARAHubSettings, PARAProject } from "./types";
+import { AIProvider, BUILTIN_STATUS_IDS, DEFAULT_SETTINGS, DEFAULT_STATUSES, FolderEntry, InboxFile, MOMFormData, PARAHubSettings, PARAProject, PARATask, PARATaskStatus, TeamMember } from "./types";
+import { buildMOMMarkdown } from "./utils";
+
+type FolderSettingKey = "projectsFolder" | "areasFolder" | "resourcesFolder" | "archiveFolder" | "inboxFolder";
+
+function buildTaskRawText(text: string, blockedBy?: string, assignees?: string[]): string {
+  let raw = text;
+  if (blockedBy) raw += ` [blocked::${blockedBy}]`;
+  if (assignees?.length) raw += ` [assignees::${assignees.join(",")}]`;
+  return raw;
+}
 
 export default class PARAHubPlugin extends Plugin {
   settings: PARAHubSettings;
+  private mcpServer: MCPServer | null = null;
 
   async onload() {
     await this.loadSettings();
+    if (this.settings.mcpEnabled) this.startMCP();
 
     this.registerView(PARA_HUB_VIEW_TYPE, (leaf) => new PARAHubView(leaf, this));
 
-    this.addRibbonIcon("layout-dashboard", "PARA Hub", () => {
-      this.activateView();
-    });
+    this.addRibbonIcon("layout-dashboard", "PARA Hub", () => this.activateView());
 
     this.addCommand({
       id: "open-para-hub",
@@ -26,64 +38,503 @@ export default class PARAHubPlugin extends Plugin {
       callback: () => this.createProject(),
     });
 
+    this.addCommand({
+      id: "quick-capture",
+      name: "Quick Capture",
+      callback: async () => {
+        const projects = await this.loadProjects();
+        new QuickCaptureModal(this.app, this, projects).open();
+      },
+    });
+
+    this.addCommand({
+      id: "rapikan-mom",
+      name: "Rapikan MOM dengan AI",
+      callback: async () => {
+        const file = this.app.workspace.getActiveFile();
+        if (!file) { new Notice("Tidak ada file yang aktif."); return; }
+        if (!file.path.includes("/MOM/")) { new Notice("File ini bukan MOM."); return; }
+        await this.rapikanMOM(file);
+      },
+    });
+
+    // Auto-inject MOM template saat file baru dibuat di folder MOM
+    this.registerEvent(
+      this.app.vault.on("create", async (file) => {
+        if (!(file instanceof TFile) || file.extension !== "md") return;
+        if (!file.path.includes("/MOM/")) return;
+        const content = await this.app.vault.read(file);
+        if (content.trim().length > 0) return;
+        const date = new Date().toISOString().split("T")[0];
+        const template = [
+          `---`,
+          `date: ${date}`,
+          `type: mom`,
+          `---`,
+          ``,
+          `# MOM — ${date}`,
+          ``,
+          `**Peserta:**`,
+          ``,
+          `**Agenda:**`,
+          ``,
+          `**Pembahasan:**`,
+          ``,
+          `**Keputusan:**`,
+          ``,
+          `**Action Items:**`,
+          `- [ ] `,
+          ``,
+        ].join("\n");
+        await this.app.vault.modify(file, template);
+      })
+    );
+
     this.addSettingTab(new PARAHubSettingTab(this.app, this));
   }
 
   async onunload() {
     this.app.workspace.detachLeavesOfType(PARA_HUB_VIEW_TYPE);
+    this.stopMCP();
+  }
+
+  startMCP() {
+    this.stopMCP();
+    try {
+      this.mcpServer = new MCPServer(this, this.settings.mcpPort);
+      new Notice(`✓ PARA Hub MCP Server berjalan di port ${this.settings.mcpPort}`);
+    } catch (e) {
+      new Notice(`❌ MCP Server gagal start: ${e}`);
+    }
+  }
+
+  stopMCP() {
+    if (this.mcpServer) {
+      this.mcpServer.stop();
+      this.mcpServer = null;
+    }
   }
 
   async activateView() {
     const { workspace } = this.app;
     let leaf = workspace.getLeavesOfType(PARA_HUB_VIEW_TYPE)[0];
-
     if (!leaf) {
       leaf = workspace.getLeaf("tab");
       await leaf.setViewState({ type: PARA_HUB_VIEW_TYPE, active: true });
     }
-
     workspace.revealLeaf(leaf);
   }
 
   async loadProjects(): Promise<PARAProject[]> {
-    const folder = this.app.vault.getAbstractFileByPath(
-      normalizePath(this.settings.projectsFolder)
-    );
-
+    const folder = this.app.vault.getAbstractFileByPath(normalizePath(this.settings.projectsFolder));
     if (!folder || !(folder instanceof TFolder)) return [];
-
     return folder.children
       .filter((f): f is TFolder => f instanceof TFolder)
-      .map((f) => ({
-        name: f.name,
-        path: f.path,
-        status: "active",
-        created: "",
-      }));
+      .map((f) => ({ name: f.name, path: f.path, status: "active", created: "" }));
   }
 
-  async createProject() {
+  async createProject(onCreated?: () => void) {
     new CreateProjectModal(this.app, async (name) => {
       const basePath = normalizePath(`${this.settings.projectsFolder}/${name}`);
       const subfolders = ["Tasks", "Notes", "MOM", "Ideas", "Research", "Resources"];
-
       await this.app.vault.createFolder(basePath).catch(() => {});
       for (const sub of subfolders) {
         await this.app.vault.createFolder(`${basePath}/${sub}`).catch(() => {});
       }
-
-      const indexContent = `---\ncreated: ${new Date().toISOString().split("T")[0]}\ntype: project\nstatus: active\n---\n\n# ${name}\n\n## Deskripsi\n\n\n## Tujuan\n\n`;
+      const date = new Date().toISOString().split("T")[0];
+      const indexContent = `---\ncreated: ${date}\ntype: project\nstatus: active\n---\n\n# ${name}\n\n## Deskripsi\n\n\n## Tujuan\n\n`;
       await this.app.vault.create(`${basePath}/_index.md`, indexContent);
-
-      const leaf = this.app.workspace.getLeavesOfType(PARA_HUB_VIEW_TYPE)[0];
-      if (leaf?.view instanceof PARAHubView) {
-        await leaf.view.onOpen();
-      }
+      onCreated?.();
     }).open();
   }
 
+  async loadTasks(projectPath: string): Promise<PARATask[]> {
+    const filePath = normalizePath(`${projectPath}/Tasks/tasks.md`);
+    const file = this.app.vault.getAbstractFileByPath(filePath);
+    if (!file || !(file instanceof TFile)) return [];
+
+    const content = await this.app.vault.read(file);
+    const charToId = new Map(this.settings.taskStatuses.map((s) => [s.char, s.id]));
+    const tasks: PARATask[] = [];
+
+    content.split("\n").forEach((line, index) => {
+      const match = line.match(/^- \[(.)\] (.+)$/);
+      if (!match) return;
+      const statusId = charToId.get(match[1]) ?? "todo";
+      const rawText = match[2];
+
+      const blockedMatch = rawText.match(/\[blocked::([^\]]+)\]/);
+      const assigneesMatch = rawText.match(/\[assignees::([^\]]*)\]/);
+      const assignees = assigneesMatch
+        ? assigneesMatch[1].split(",").map((s) => s.trim()).filter(Boolean)
+        : undefined;
+
+      const text = rawText
+        .replace(/\s*\[blocked::[^\]]*\]/g, "")
+        .replace(/\s*\[assignees::[^\]]*\]/g, "")
+        .trim();
+
+      tasks.push({
+        id: `${filePath}:${index}`,
+        text,
+        blockedBy: blockedMatch?.[1].trim(),
+        assignees: assignees?.length ? assignees : undefined,
+        status: statusId,
+        project: projectPath,
+        filePath,
+        line: index,
+      });
+    });
+
+    return tasks;
+  }
+
+  async createTask(projectPath: string, text: string, statusId?: string): Promise<void> {
+    const folderPath = normalizePath(`${projectPath}/Tasks`);
+    const filePath = normalizePath(`${folderPath}/tasks.md`);
+    await this.app.vault.createFolder(folderPath).catch(() => {});
+    const char = statusId
+      ? (this.settings.taskStatuses.find((s) => s.id === statusId)?.char ?? " ")
+      : " ";
+    const newLine = `- [${char}] ${text}\n`;
+    const file = this.app.vault.getAbstractFileByPath(filePath);
+    if (!file) {
+      await this.app.vault.create(filePath, newLine);
+    } else if (file instanceof TFile) {
+      const content = await this.app.vault.read(file);
+      await this.app.vault.modify(file, content.trimEnd() + "\n" + newLine);
+    }
+  }
+
+  async updateTaskStatus(task: PARATask, statusId: string): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(task.filePath);
+    if (!file || !(file instanceof TFile)) return;
+    const statusDef = this.settings.taskStatuses.find((s) => s.id === statusId);
+    if (!statusDef) return;
+    const rawText = buildTaskRawText(task.text, task.blockedBy, task.assignees);
+    const lines = (await this.app.vault.read(file)).split("\n");
+    lines[task.line] = `- [${statusDef.char}] ${rawText}`;
+    await this.app.vault.modify(file, lines.join("\n"));
+  }
+
+  async setTaskBlocker(task: PARATask, blockerText: string): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(task.filePath);
+    if (!file || !(file instanceof TFile)) return;
+    const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
+    const lines = (await this.app.vault.read(file)).split("\n");
+    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, blockerText, task.assignees)}`;
+    await this.app.vault.modify(file, lines.join("\n"));
+  }
+
+  async clearTaskBlocker(task: PARATask): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(task.filePath);
+    if (!file || !(file instanceof TFile)) return;
+    const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
+    const lines = (await this.app.vault.read(file)).split("\n");
+    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, undefined, task.assignees)}`;
+    await this.app.vault.modify(file, lines.join("\n"));
+  }
+
+  async setTaskAssignees(task: PARATask, assigneeIds: string[]): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(task.filePath);
+    if (!file || !(file instanceof TFile)) return;
+    const char = this.settings.taskStatuses.find((s) => s.id === task.status)?.char ?? " ";
+    const lines = (await this.app.vault.read(file)).split("\n");
+    lines[task.line] = `- [${char}] ${buildTaskRawText(task.text, task.blockedBy, assigneeIds.length ? assigneeIds : undefined)}`;
+    await this.app.vault.modify(file, lines.join("\n"));
+  }
+
+  async deleteTask(task: PARATask): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(task.filePath);
+    if (!file || !(file instanceof TFile)) return;
+    const lines = (await this.app.vault.read(file)).split("\n");
+    lines.splice(task.line, 1);
+    await this.app.vault.modify(file, lines.join("\n"));
+  }
+
+  async loadAllTasks(): Promise<PARATask[]> {
+    const projects = await this.loadProjects();
+    const nested = await Promise.all(projects.map((p) => this.loadTasks(p.path)));
+    return nested.flat();
+  }
+
+  async loadFolderContents(folderPath: string): Promise<FolderEntry[]> {
+    const folder = this.app.vault.getAbstractFileByPath(normalizePath(folderPath));
+    if (!folder || !(folder instanceof TFolder)) return [];
+    return folder.children
+      .filter((f) => f instanceof TFolder || (f instanceof TFile && f.extension === "md"))
+      .sort((a, b) => {
+        if (a instanceof TFolder && b instanceof TFile) return -1;
+        if (a instanceof TFile && b instanceof TFolder) return 1;
+        return a.name.localeCompare(b.name);
+      })
+      .map((f) => {
+        if (f instanceof TFolder) {
+          const mdCount = f.children.filter((c): c is TFile => c instanceof TFile && c.extension === "md").length;
+          return { name: f.name, path: f.path, isFolder: true, childCount: mdCount };
+        }
+        const file = f as TFile;
+        return { name: file.basename, path: file.path, isFolder: false, modified: file.stat.mtime };
+      });
+  }
+
+  async createMOM(projectPath: string, title?: string): Promise<void> {
+    const date = new Date().toISOString().split("T")[0];
+    const safeName = title ? title.replace(/[\\/:*?"<>|]/g, "-").trim() : "Meeting";
+    const filePath = normalizePath(`${projectPath}/MOM/${date} ${safeName}.md`);
+    await this.app.vault.createFolder(normalizePath(`${projectPath}/MOM`)).catch(() => {});
+    const existing = this.app.vault.getAbstractFileByPath(filePath);
+    if (existing instanceof TFile) {
+      await this.openFile(filePath);
+    } else {
+      // buat kosong — auto-template hook di onload() akan mengisi isinya
+      await this.app.vault.create(filePath, "");
+      await this.openFile(filePath);
+    }
+  }
+
+  openMOMForm(projectPath: string) {
+    new MOMFormModal(this, projectPath).open();
+  }
+
+  async createMOMFromForm(projectPath: string, data: MOMFormData): Promise<void> {
+    const markdown = buildMOMMarkdown(data);
+    const safeName = (data.title || "Meeting").replace(/[\\/:*?"<>|]/g, "-").trim();
+    const filePath = normalizePath(`${projectPath}/MOM/${data.date} ${safeName}.md`);
+    await this.app.vault.createFolder(normalizePath(`${projectPath}/MOM`)).catch(() => {});
+    const existing = this.app.vault.getAbstractFileByPath(filePath);
+    if (existing instanceof TFile) {
+      await this.openFile(filePath);
+    } else {
+      await this.app.vault.create(filePath, markdown);
+      await this.openFile(filePath);
+    }
+  }
+
+  async createFolderNote(folderPath: string, noteName: string): Promise<void> {
+    const date = new Date().toISOString().split("T")[0];
+    const safeName = noteName.replace(/[\\/:*?"<>|]/g, "-").trim();
+    const filePath = normalizePath(`${folderPath}/${safeName}.md`);
+    await this.app.vault.createFolder(normalizePath(folderPath)).catch(() => {});
+    const existing = this.app.vault.getAbstractFileByPath(filePath);
+    if (existing instanceof TFile) {
+      await this.openFile(filePath);
+    } else {
+      await this.app.vault.create(filePath, `---\ncreated: ${date}\n---\n\n# ${noteName}\n\n`);
+      await this.openFile(filePath);
+    }
+  }
+
+  async createSubFolder(parentPath: string, folderName: string): Promise<void> {
+    const safeName = folderName.replace(/[\\/:*?"<>|]/g, "-").trim();
+    await this.app.vault.createFolder(normalizePath(`${parentPath}/${safeName}`)).catch(() => {});
+  }
+
+  async loadInboxFiles(): Promise<InboxFile[]> {
+    const folder = this.app.vault.getAbstractFileByPath(normalizePath(this.settings.inboxFolder));
+    if (!folder || !(folder instanceof TFolder)) return [];
+    return folder.children
+      .filter((f): f is TFile => f instanceof TFile && f.extension === "md")
+      .sort((a, b) => b.stat.ctime - a.stat.ctime)
+      .map((f) => ({ basename: f.basename, path: f.path, created: f.stat.ctime }));
+  }
+
+  async moveInboxFile(filePath: string, targetFolder: string): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(normalizePath(filePath));
+    if (!(file instanceof TFile)) return;
+    await this.app.vault.createFolder(normalizePath(targetFolder)).catch(() => {});
+    await this.app.vault.rename(file, normalizePath(`${targetFolder}/${file.name}`));
+  }
+
+  async openFile(path: string): Promise<void> {
+    const file = this.app.vault.getAbstractFileByPath(normalizePath(path));
+    if (file instanceof TFile) {
+      await this.app.workspace.getLeaf(false).openFile(file);
+    }
+  }
+
+  async quickCapture(text: string, type: string, dest: string): Promise<void> {
+    const date = new Date().toISOString().split("T")[0];
+    const safeTitle = text.slice(0, 50).replace(/[\\/:*?"<>|]/g, "-");
+
+    if (dest === "inbox") {
+      if (type === "task") {
+        const filePath = normalizePath(`${this.settings.inboxFolder}/inbox.md`);
+        const file = this.app.vault.getAbstractFileByPath(filePath);
+        await this.app.vault.createFolder(normalizePath(this.settings.inboxFolder)).catch(() => {});
+        if (!file) {
+          await this.app.vault.create(filePath, `# Inbox\n\n- [ ] ${text}\n`);
+        } else if (file instanceof TFile) {
+          const content = await this.app.vault.read(file);
+          await this.app.vault.modify(file, content.trimEnd() + `\n- [ ] ${text}\n`);
+        }
+      } else {
+        const icon = type === "idea" ? "💡 " : "";
+        const filePath = normalizePath(`${this.settings.inboxFolder}/${date}-${safeTitle}.md`);
+        await this.app.vault.createFolder(normalizePath(this.settings.inboxFolder)).catch(() => {});
+        await this.app.vault.create(filePath, `---\ncreated: ${date}\ntype: ${type}\n---\n\n# ${icon}${text}\n\n`).catch(() => {});
+      }
+    } else if (dest.startsWith("project:")) {
+      const projectPath = dest.slice("project:".length);
+      if (type === "task") {
+        await this.createTask(projectPath, text);
+      } else {
+        const subfolder = type === "idea" ? "Ideas" : "Notes";
+        const filePath = normalizePath(`${projectPath}/${subfolder}/${date}-${safeTitle}.md`);
+        await this.app.vault.create(filePath, `---\ncreated: ${date}\ntype: ${type}\n---\n\n# ${text}\n\n`).catch(() => {});
+      }
+    }
+  }
+
+  async createNote(path: string, content: string): Promise<void> {
+    const dir = normalizePath(path.split("/").slice(0, -1).join("/"));
+    await this.app.vault.createFolder(dir).catch(() => {});
+    const file = this.app.vault.getAbstractFileByPath(normalizePath(path));
+    if (file instanceof TFile) {
+      await this.openFile(path);
+    } else {
+      await this.app.vault.create(normalizePath(path), content);
+      await this.openFile(path);
+    }
+  }
+
+  async callAI(systemPrompt: string, userPrompt: string): Promise<string> {
+    const { aiProvider = "anthropic", aiApiKey, aiModel, aiBaseUrl } = this.settings;
+
+    if (aiProvider === "claude-code") {
+      // Jalankan Claude Code CLI sebagai subprocess (perlu `claude login` sekali)
+      const { execFile } = require("child_process") as typeof import("child_process");
+      const { promisify } = require("util") as typeof import("util");
+      const execFileAsync = promisify(execFile);
+      const fullPrompt = systemPrompt ? `${systemPrompt}\n\n${userPrompt}` : userPrompt;
+      const cliBin = (this.settings.aiBaseUrl?.trim()) || "claude";
+      try {
+        const { stdout } = await execFileAsync(cliBin, ["-p", fullPrompt], {
+          timeout: 120000,
+          maxBuffer: 1024 * 1024 * 10,
+          env: { ...process.env, NO_COLOR: "1" },
+        });
+        return stdout.trim();
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : String(e);
+        if (msg.includes("ENOENT") || msg.includes("not found")) {
+          throw new Error("Claude Code CLI tidak ditemukan. Install dari: https://claude.ai/code, lalu jalankan `claude login`.");
+        }
+        throw new Error(`Claude Code CLI error: ${msg}`);
+      }
+    }
+
+    if (aiProvider === "anthropic") {
+      if (!aiApiKey) throw new Error("Anthropic API key belum dikonfigurasi di Settings → PARA Hub.");
+      const resp = await requestUrl({
+        url: "https://api.anthropic.com/v1/messages",
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": aiApiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: aiModel ?? "claude-haiku-4-5-20251001",
+          max_tokens: 2048,
+          system: systemPrompt,
+          messages: [{ role: "user", content: userPrompt }],
+        }),
+      });
+      if (resp.status !== 200) throw new Error(`Anthropic error ${resp.status}`);
+      return resp.json.content[0].text as string;
+    }
+
+    // OpenAI-compatible (OpenAI, Ollama, custom)
+    const defaultBase = aiProvider === "ollama" ? "http://localhost:11434/v1" : "https://api.openai.com/v1";
+    const baseUrl = (aiBaseUrl ?? defaultBase).replace(/\/$/, "");
+    const model = aiModel ?? (aiProvider === "ollama" ? "llama3.2" : "gpt-4o-mini");
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (aiApiKey) headers["Authorization"] = `Bearer ${aiApiKey}`;
+
+    const resp = await requestUrl({
+      url: `${baseUrl}/chat/completions`,
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model,
+        max_tokens: 2048,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+      }),
+    });
+    if (resp.status !== 200) throw new Error(`AI error ${resp.status}: ${resp.text}`);
+    return resp.json.choices[0].message.content as string;
+  }
+
+  async generateMOMContent(description: string, title?: string): Promise<string> {
+    const date = new Date().toISOString().split("T")[0];
+    const heading = title ? `MOM — ${title}` : `MOM — ${date}`;
+    const system = `Kamu adalah asisten notulen profesional. Buat Minutes of Meeting (MOM) terstruktur dalam Bahasa Indonesia berdasarkan deskripsi singkat yang diberikan pengguna. Format output HARUS persis seperti ini:
+
+---
+date: ${date}
+type: mom
+---
+
+# ${heading}
+
+**Peserta:**
+[daftar peserta jika disebutkan, atau tulis "—"]
+
+**Agenda:**
+[poin-poin agenda]
+
+**Pembahasan:**
+[detail pembahasan per poin]
+
+**Keputusan:**
+[keputusan yang diambil]
+
+**Action Items:**
+- [ ] [action item] — PIC: [nama] — Deadline: [tanggal atau "—"]
+
+Kembalikan HANYA isi MOM tanpa komentar atau penjelasan tambahan.`;
+    return await this.callAI(system, `Deskripsi meeting:\n${description}`);
+  }
+
+  async rapikanMOM(file: TFile): Promise<void> {
+    const hasAI = this.settings.aiProvider === "claude-code" || this.settings.aiProvider === "ollama" || !!this.settings.aiApiKey;
+    if (!hasAI) { new Notice("AI belum dikonfigurasi di Settings → PARA Hub."); return; }
+    new Notice("🤖 Merapikan MOM dengan AI...");
+    try {
+      const content = await this.app.vault.read(file);
+      const system = `Kamu adalah asisten notulen profesional. Rapikan dan perbaiki Minutes of Meeting (MOM) berikut:
+- Perbaiki struktur dan formatting markdown
+- Pastikan semua section ada: Peserta, Agenda, Pembahasan, Keputusan, Action Items
+- Action items dalam format checkbox: - [ ] [item] — PIC: [nama] — Deadline: [tanggal]
+- Pertahankan semua informasi yang sudah ada
+- Gunakan Bahasa Indonesia formal
+- Kembalikan HANYA isi MOM yang sudah dirapikan, tanpa komentar tambahan.`;
+      const result = await this.callAI(system, content);
+      await this.app.vault.modify(file, result);
+      new Notice("✓ MOM berhasil dirapikan!");
+    } catch (e) {
+      new Notice(`❌ ${e instanceof Error ? e.message : "Terjadi kesalahan"}`);
+    }
+  }
+
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    const saved = await this.loadData();
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+    if (!this.settings.taskStatuses?.length) this.settings.taskStatuses = [...DEFAULT_STATUSES];
+    if (!this.settings.teamMembers) this.settings.teamMembers = [];
+    // Migrasi: tambahkan default status baru yang belum ada
+    for (const s of DEFAULT_STATUSES) {
+      if (!this.settings.taskStatuses.some((x) => x.id === s.id)) {
+        // sisipkan sebelum "done" dan "cancelled" supaya urutan logis
+        const doneIdx = this.settings.taskStatuses.findIndex((x) => x.id === "done");
+        if (doneIdx >= 0) this.settings.taskStatuses.splice(doneIdx, 0, s);
+        else this.settings.taskStatuses.push(s);
+      }
+    }
   }
 
   async saveSettings() {
@@ -103,19 +554,10 @@ class CreateProjectModal extends Modal {
   onOpen() {
     const { contentEl } = this;
     contentEl.createEl("h2", { text: "New Project" });
-
-    this.inputEl = contentEl.createEl("input", {
-      type: "text",
-      placeholder: "Nama project...",
-      cls: "para-hub__modal-input",
-    });
+    this.inputEl = contentEl.createEl("input", { type: "text", placeholder: "Nama project..." });
     this.inputEl.style.cssText = "width:100%;padding:8px;margin:12px 0;font-size:16px;";
     this.inputEl.focus();
-
-    this.inputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") this.submit();
-    });
-
+    this.inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter") this.submit(); });
     const btn = contentEl.createEl("button", { text: "Create Project" });
     btn.style.cssText = "width:100%;padding:8px;cursor:pointer;";
     btn.addEventListener("click", () => this.submit());
@@ -128,9 +570,64 @@ class CreateProjectModal extends Modal {
     this.onSubmit(name);
   }
 
-  onClose() {
-    this.contentEl.empty();
+  onClose() { this.contentEl.empty(); }
+}
+
+class QuickCaptureModal extends Modal {
+  private plugin: PARAHubPlugin;
+  private projects: PARAProject[];
+
+  constructor(app: App, plugin: PARAHubPlugin, projects: PARAProject[]) {
+    super(app);
+    this.plugin = plugin;
+    this.projects = projects;
   }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.createEl("h3", { text: "⚡ Quick Capture" });
+
+    const textarea = contentEl.createEl("textarea", { placeholder: "Apa yang ingin kamu catat?" });
+    textarea.style.cssText = "width:100%;height:72px;padding:8px;margin:8px 0;font-size:14px;resize:none;box-sizing:border-box;";
+    textarea.focus();
+
+    const row = contentEl.createDiv();
+    row.style.cssText = "display:flex;gap:12px;align-items:center;margin-bottom:12px;";
+
+    const typeLabel = row.createEl("label");
+    typeLabel.style.cssText = "display:flex;align-items:center;gap:6px;font-size:0.9em;";
+    typeLabel.createSpan({ text: "Tipe:" });
+    const typeSelect = typeLabel.createEl("select");
+    typeSelect.style.cssText = "padding:4px 6px;border-radius:4px;";
+    [{ value: "task", text: "📋 Task" }, { value: "note", text: "📝 Note" }, { value: "idea", text: "💡 Idea" }]
+      .forEach(({ value, text }) => typeSelect.createEl("option", { value, text }));
+
+    const destLabel = row.createEl("label");
+    destLabel.style.cssText = "display:flex;align-items:center;gap:6px;font-size:0.9em;flex:1;";
+    destLabel.createSpan({ text: "Ke:" });
+    const destSelect = destLabel.createEl("select");
+    destSelect.style.cssText = "padding:4px 6px;border-radius:4px;flex:1;";
+    destSelect.createEl("option", { value: "inbox", text: "📥 Inbox" });
+    this.projects.forEach((p) => destSelect.createEl("option", { value: `project:${p.path}`, text: `📁 ${p.name}` }));
+
+    const btn = contentEl.createEl("button", { text: "Capture  (Ctrl+Enter)" });
+    btn.style.cssText = "width:100%;padding:8px;cursor:pointer;background:var(--interactive-accent);color:var(--text-on-accent);border:none;border-radius:4px;font-size:0.9em;";
+
+    const submit = async () => {
+      const text = textarea.value.trim();
+      if (!text) return;
+      await this.plugin.quickCapture(text, typeSelect.value, destSelect.value);
+      new Notice("✓ Captured!");
+      this.close();
+    };
+
+    btn.addEventListener("click", submit);
+    textarea.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
+    });
+  }
+
+  onClose() { this.contentEl.empty(); }
 }
 
 class PARAHubSettingTab extends PluginSettingTab {
@@ -146,7 +643,7 @@ class PARAHubSettingTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.createEl("h2", { text: "PARA Hub Settings" });
 
-    const folders: { key: keyof PARAHubSettings; name: string }[] = [
+    const folders: { key: FolderSettingKey; name: string }[] = [
       { key: "projectsFolder", name: "Projects Folder" },
       { key: "areasFolder", name: "Areas Folder" },
       { key: "resourcesFolder", name: "Resources Folder" },
@@ -155,16 +652,263 @@ class PARAHubSettingTab extends PluginSettingTab {
     ];
 
     for (const { key, name } of folders) {
+      new Setting(containerEl).setName(name).addText((text) =>
+        text.setValue(this.plugin.settings[key]).onChange(async (value) => {
+          this.plugin.settings[key] = value;
+          await this.plugin.saveSettings();
+        })
+      );
+    }
+
+    // ── AI Configuration ──
+    containerEl.createEl("h3", { text: "AI", cls: "para-hub__settings-heading" });
+
+    new Setting(containerEl)
+      .setName("AI Provider")
+      .setDesc("Pilih provider AI.")
+      .addDropdown((dd) =>
+        dd
+          .addOptions({
+            "claude-code": "Claude Code CLI (Pro/gratis, login browser)",
+            anthropic: "Anthropic API (API key)",
+            openai: "OpenAI / compatible (API key)",
+            ollama: "Ollama (model lokal, gratis)",
+          })
+          .setValue(this.plugin.settings.aiProvider ?? "anthropic")
+          .onChange(async (value) => {
+            this.plugin.settings.aiProvider = value as AIProvider;
+            await this.plugin.saveSettings();
+            this.display();
+          })
+      );
+
+    const provider = this.plugin.settings.aiProvider ?? "anthropic";
+
+    if (provider === "claude-code") {
+      containerEl.createEl("div", {
+        cls: "setting-item-description para-hub__settings-info-box",
+        text: "✅ Tidak perlu API key. Cukup install Claude Code CLI sekali, lalu jalankan `claude login` di terminal untuk login dengan akun Claude Pro kamu.",
+      });
       new Setting(containerEl)
-        .setName(name)
+        .setName("Path Claude CLI (opsional)")
+        .setDesc("Kosongkan jika `claude` sudah ada di PATH. Isi path lengkap jika tidak terdeteksi, misal: /usr/local/bin/claude")
         .addText((text) =>
           text
-            .setValue(this.plugin.settings[key])
+            .setPlaceholder("claude")
+            .setValue(this.plugin.settings.aiBaseUrl ?? "")
             .onChange(async (value) => {
-              this.plugin.settings[key] = value;
+              this.plugin.settings.aiBaseUrl = value.trim() || undefined;
               await this.plugin.saveSettings();
             })
         );
+    }
+
+    if (provider === "anthropic") {
+      new Setting(containerEl)
+        .setName("API Key")
+        .setDesc("Dapatkan di console.anthropic.com")
+        .addText((text) => {
+          text.inputEl.type = "password";
+          text.inputEl.style.width = "320px";
+          return text
+            .setPlaceholder("sk-ant-...")
+            .setValue(this.plugin.settings.aiApiKey ?? "")
+            .onChange(async (value) => {
+              this.plugin.settings.aiApiKey = value.trim() || undefined;
+              await this.plugin.saveSettings();
+            });
+        });
+      new Setting(containerEl)
+        .setName("Model")
+        .setDesc("Default: claude-haiku-4-5-20251001")
+        .addText((text) =>
+          text
+            .setPlaceholder("claude-haiku-4-5-20251001")
+            .setValue(this.plugin.settings.aiModel ?? "")
+            .onChange(async (value) => {
+              this.plugin.settings.aiModel = value.trim() || undefined;
+              await this.plugin.saveSettings();
+            })
+        );
+    }
+
+    if (provider === "openai") {
+      new Setting(containerEl)
+        .setName("API Key")
+        .setDesc("Dapatkan di platform.openai.com")
+        .addText((text) => {
+          text.inputEl.type = "password";
+          text.inputEl.style.width = "320px";
+          return text
+            .setPlaceholder("sk-...")
+            .setValue(this.plugin.settings.aiApiKey ?? "")
+            .onChange(async (value) => {
+              this.plugin.settings.aiApiKey = value.trim() || undefined;
+              await this.plugin.saveSettings();
+            });
+        });
+      new Setting(containerEl)
+        .setName("Model")
+        .setDesc("Default: gpt-4o-mini")
+        .addText((text) =>
+          text
+            .setPlaceholder("gpt-4o-mini")
+            .setValue(this.plugin.settings.aiModel ?? "")
+            .onChange(async (value) => {
+              this.plugin.settings.aiModel = value.trim() || undefined;
+              await this.plugin.saveSettings();
+            })
+        );
+      new Setting(containerEl)
+        .setName("Base URL")
+        .setDesc("Default: https://api.openai.com/v1")
+        .addText((text) =>
+          text
+            .setPlaceholder("https://api.openai.com/v1")
+            .setValue(this.plugin.settings.aiBaseUrl ?? "")
+            .onChange(async (value) => {
+              this.plugin.settings.aiBaseUrl = value.trim() || undefined;
+              await this.plugin.saveSettings();
+            })
+        );
+    }
+
+    if (provider === "ollama") {
+      new Setting(containerEl)
+        .setName("Model")
+        .setDesc("Default: llama3.2 (harus sudah di-pull)")
+        .addText((text) =>
+          text
+            .setPlaceholder("llama3.2")
+            .setValue(this.plugin.settings.aiModel ?? "")
+            .onChange(async (value) => {
+              this.plugin.settings.aiModel = value.trim() || undefined;
+              await this.plugin.saveSettings();
+            })
+        );
+      new Setting(containerEl)
+        .setName("Base URL")
+        .setDesc("Default: http://localhost:11434/v1")
+        .addText((text) =>
+          text
+            .setPlaceholder("http://localhost:11434/v1")
+            .setValue(this.plugin.settings.aiBaseUrl ?? "")
+            .onChange(async (value) => {
+              this.plugin.settings.aiBaseUrl = value.trim() || undefined;
+              await this.plugin.saveSettings();
+            })
+        );
+    }
+
+    // ── MCP Server ──
+    containerEl.createEl("h3", { text: "MCP Server (Claude Desktop)", cls: "para-hub__settings-heading" });
+    containerEl.createEl("p", {
+      text: "Aktifkan MCP Server agar Claude Desktop bisa langsung membaca project, task, dan membuat MOM dari Obsidian.",
+      cls: "setting-item-description",
+    });
+
+    new Setting(containerEl)
+      .setName("Aktifkan MCP Server")
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.mcpEnabled).onChange(async (value) => {
+          this.plugin.settings.mcpEnabled = value;
+          await this.plugin.saveSettings();
+          if (value) this.plugin.startMCP();
+          else this.plugin.stopMCP();
+          this.display();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("Port")
+      .setDesc("Default: 27123. Ubah jika port bentrok dengan aplikasi lain.")
+      .addText((text) =>
+        text
+          .setValue(String(this.plugin.settings.mcpPort ?? 27123))
+          .onChange(async (value) => {
+            const port = parseInt(value);
+            if (!isNaN(port) && port > 1024 && port < 65536) {
+              this.plugin.settings.mcpPort = port;
+              await this.plugin.saveSettings();
+            }
+          })
+      );
+
+    if (this.plugin.settings.mcpEnabled) {
+      const port = this.plugin.settings.mcpPort ?? 27123;
+      const configJson = JSON.stringify({
+        mcpServers: {
+          "para-hub": {
+            url: `http://127.0.0.1:${port}/sse`,
+          },
+        },
+      }, null, 2);
+      const infoEl = containerEl.createDiv("para-hub__mcp-config-box");
+      infoEl.createEl("p", {
+        text: "Tambahkan konfigurasi berikut ke claude_desktop_config.json:",
+        cls: "setting-item-description",
+      });
+      const pre = infoEl.createEl("pre", { cls: "para-hub__mcp-config-pre" });
+      pre.createEl("code", { text: configJson });
+      infoEl.createEl("p", {
+        text: "📍 Lokasi file: %APPDATA%\\Claude\\claude_desktop_config.json (Windows) atau ~/Library/Application Support/Claude/claude_desktop_config.json (Mac)",
+        cls: "setting-item-description",
+      });
+    }
+
+    // ── Task Statuses ──
+    containerEl.createEl("h3", { text: "Task Statuses", cls: "para-hub__settings-heading" });
+    containerEl.createEl("p", {
+      text: "Status built-in tidak bisa dihapus. Char harus unik 1 karakter (digunakan dalam format [ ] di markdown).",
+      cls: "setting-item-description",
+    });
+
+    const listEl = containerEl.createDiv("para-hub__settings-status-list");
+    this.renderStatusList(listEl);
+
+    const formEl = containerEl.createDiv("para-hub__settings-add-form");
+    const iconInput = formEl.createEl("input", { type: "text", placeholder: "Icon (🧪)", cls: "para-hub__settings-input" });
+    iconInput.style.width = "90px";
+    const labelInput = formEl.createEl("input", { type: "text", placeholder: "Label (On Testing)", cls: "para-hub__settings-input" });
+    const charInput = formEl.createEl("input", { type: "text", placeholder: "Char (t)", cls: "para-hub__settings-input" });
+    charInput.style.width = "70px";
+    charInput.maxLength = 1;
+    const addBtn = formEl.createEl("button", { text: "+ Tambah", cls: "para-hub__settings-add-btn" });
+
+    addBtn.addEventListener("click", async () => {
+      const icon = iconInput.value.trim();
+      const label = labelInput.value.trim();
+      const char = charInput.value.trim();
+      if (!icon || !label || !char) { new Notice("Semua field wajib diisi."); return; }
+      if (char.length !== 1) { new Notice("Char harus tepat 1 karakter."); return; }
+      if (this.plugin.settings.taskStatuses.some((s) => s.char === char)) { new Notice(`Char '${char}' sudah digunakan.`); return; }
+      const id = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      if (this.plugin.settings.taskStatuses.some((s) => s.id === id)) { new Notice("Status serupa sudah ada."); return; }
+      this.plugin.settings.taskStatuses.push({ id, char, label, icon });
+      await this.plugin.saveSettings();
+      iconInput.value = ""; labelInput.value = ""; charInput.value = "";
+      this.renderStatusList(listEl);
+    });
+  }
+
+  renderStatusList(listEl: HTMLElement) {
+    listEl.empty();
+    for (const status of this.plugin.settings.taskStatuses) {
+      const isBuiltin = (BUILTIN_STATUS_IDS as readonly string[]).includes(status.id);
+      const row = listEl.createDiv("para-hub__settings-status-row");
+      row.createSpan({ text: status.icon, cls: "para-hub__settings-status-icon" });
+      row.createSpan({ text: status.label, cls: "para-hub__settings-status-label" });
+      row.createEl("code", { text: status.char === " " ? "[ ]" : `[${status.char}]`, cls: "para-hub__settings-status-char" });
+      if (isBuiltin) {
+        row.createSpan({ text: "built-in", cls: "para-hub__settings-builtin-tag" });
+      } else {
+        const delBtn = row.createEl("button", { text: "Hapus", cls: "para-hub__settings-delete-btn" });
+        delBtn.addEventListener("click", async () => {
+          this.plugin.settings.taskStatuses = this.plugin.settings.taskStatuses.filter((s) => s.id !== status.id);
+          await this.plugin.saveSettings();
+          this.renderStatusList(listEl);
+        });
+      }
     }
   }
 }

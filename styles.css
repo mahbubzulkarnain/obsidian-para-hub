@@ -3902,20 +3902,27 @@ button.para-hub__review-stat:hover {
 
 .para-hub__task-modal-field label {
   font-weight: 600;
-  font-size: 0.9em;
+  font-size: 0.95em;
   color: var(--text-normal);
+  letter-spacing: 0.3px;
 }
 
 .para-hub__task-modal-input,
 .para-hub__task-modal-textarea,
 .para-hub__task-modal-select {
-  padding: 8px 10px;
+  padding: 12px 14px;
   border: 1px solid var(--background-modifier-border);
   border-radius: 4px;
   background: var(--background-primary);
   color: var(--text-normal);
-  font-size: 0.9em;
+  font-size: 1em;
   font-family: inherit;
+  line-height: 1.5;
+  min-height: 38px;
+}
+
+.para-hub__task-modal-select {
+  cursor: pointer;
 }
 
 .para-hub__task-modal-input:focus,

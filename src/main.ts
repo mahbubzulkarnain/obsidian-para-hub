@@ -359,6 +359,7 @@ export default class PARAHubPlugin extends Plugin {
       await this.openFile(filePath);
     } else {
       await this.app.vault.create(filePath, markdown);
+      await this.extractAndCreateTasksFromMOM(projectPath, markdown);
       await this.openFile(filePath);
     }
   }
@@ -374,6 +375,41 @@ export default class PARAHubPlugin extends Plugin {
     } else {
       await this.app.vault.create(filePath, `---\ncreated: ${date}\n---\n\n# ${noteName}\n\n`);
       await this.openFile(filePath);
+    }
+  }
+
+  async extractAndCreateTasksFromMOM(projectPath: string, momContent: string): Promise<void> {
+    const actionItemsMatch = momContent.match(/\*\*Action Items:\*\*([\s\S]*?)(?=\n\*\*|\n#|$)/);
+    if (!actionItemsMatch) return;
+
+    const actionItemsText = actionItemsMatch[1];
+    const taskRegex = /^[-•]\s*\[?\s*\]?\s*(.+?)(?:\s*\(([^)]*due[^)]*)\))?$/gm;
+
+    let match;
+    while ((match = taskRegex.exec(actionItemsText)) !== null) {
+      const taskText = match[1].trim();
+      if (!taskText) continue;
+
+      const dueDatePart = match[2];
+      let dueDate: string | undefined;
+
+      if (dueDatePart) {
+        const dateMatch = dueDatePart.match(/(\d{4}-\d{2}-\d{2})/);
+        if (dateMatch) dueDate = dateMatch[1];
+      }
+
+      const safeName = taskText.substring(0, 50).replace(/[\\/:*?"<>|]/g, "-").trim();
+      const timestamp = Date.now();
+      const fileName = `${safeName}-${timestamp}.md`;
+      const filePath = normalizePath(`${projectPath}/Tasks/${fileName}`);
+
+      await this.app.vault.createFolder(normalizePath(`${projectPath}/Tasks`)).catch(() => {});
+
+      const status = "todo";
+      const dueDateLine = dueDate ? `dueDate: ${dueDate}\n` : "";
+      const content = `---\ntitle: "${taskText}"\nstatus: ${status}\ncreated: ${new Date().toISOString().split("T")[0]}\n${dueDateLine}---\n\n`;
+
+      await this.app.vault.create(filePath, content).catch(() => {});
     }
   }
 

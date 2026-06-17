@@ -248,7 +248,10 @@ export function TaskList({ plugin, project }: TaskListProps) {
       const filePath = `${project.path}/MOM/${date} ${safeName}.md`;
       await plugin.app.vault.createFolder(`${project.path}/MOM`).catch(() => {});
       const existing = plugin.app.vault.getAbstractFileByPath(filePath);
-      if (!existing) await plugin.app.vault.create(filePath, content);
+      if (!existing) {
+        await plugin.app.vault.create(filePath, content);
+        await plugin.extractAndCreateTasksFromMOM(project.path, content);
+      }
       await plugin.openFile(filePath);
     } catch (e) {
       // Notice sudah ditangani di callAI

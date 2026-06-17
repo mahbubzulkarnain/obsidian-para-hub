@@ -377,6 +377,36 @@ export default class PARAHubPlugin extends Plugin {
     await this.app.vault.delete(file);
   }
 
+  async createMemberFile(member: any): Promise<string> {
+    const folderPath = normalizePath("People");
+    await this.app.vault.createFolder(folderPath).catch(() => {});
+
+    const safeName = member.name.replace(/[\\/:*?"<>|]/g, "-").trim();
+    const fileName = `${safeName}.md`;
+    const filePath = normalizePath(`${folderPath}/${fileName}`);
+
+    const fm = {
+      id: member.id,
+      name: member.name,
+      ...(member.role && { role: member.role }),
+      ...(member.email && { email: member.email }),
+      ...(member.phone && { phone: member.phone }),
+      ...(member.notes && { notes: member.notes }),
+      createdAt: new Date().toISOString().split("T")[0],
+    };
+
+    const fmStr = Object.entries(fm)
+      .map(([k, v]) => {
+        if (typeof v === "string") return `${k}: "${v}"`;
+        return `${k}: ${v}`;
+      })
+      .join("\n");
+
+    const content = `---\n${fmStr}\n---\n\n## Info\n\n- **Name:** ${member.name}\n${member.role ? `- **Role:** ${member.role}\n` : ""}${member.email ? `- **Email:** ${member.email}\n` : ""}${member.phone ? `- **Phone:** ${member.phone}\n` : ""}${member.notes ? `- **Notes:** ${member.notes}\n` : ""}\n\n## Tasks\n\n(Member tasks will be listed here)\n`;
+    await this.app.vault.create(filePath, content);
+    return filePath;
+  }
+
   async loadAllTasks(): Promise<PARATask[]> {
     const projects = await this.loadProjects();
     const nested = await Promise.all(projects.map((p) => this.loadTasks(p.path)));

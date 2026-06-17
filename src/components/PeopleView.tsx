@@ -114,6 +114,8 @@ export function PeopleView({ plugin }: PeopleViewProps) {
       plugin.settings.teamMembers = plugin.settings.teamMembers.map((m) => m.id === existingId ? member : m);
     } else {
       plugin.settings.teamMembers.push(member);
+      // Create member file when new member is added
+      await (plugin as any).createMemberFile(member);
     }
 
     await plugin.saveSettings();

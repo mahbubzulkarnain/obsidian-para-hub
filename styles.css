@@ -3475,3 +3475,120 @@ button.para-hub__review-stat:hover {
 .para-hub__due-input:hover {
   border-color: var(--interactive-accent);
 }
+
+/* ─── Task Edit Modal ───────────────────────────────────────────────────────── */
+
+.para-hub__modal {
+  padding: 0;
+}
+
+.para-hub__task-edit-modal {
+  padding: 20px;
+}
+
+.para-hub__task-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.para-hub__task-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.para-hub__task-edit-field label {
+  font-weight: 600;
+  font-size: 0.9em;
+  color: var(--text-normal);
+}
+
+.para-hub__task-edit-input,
+.para-hub__task-edit-select {
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 0.9em;
+}
+
+.para-hub__task-edit-input:focus,
+.para-hub__task-edit-select:focus {
+  outline: none;
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+}
+
+.para-hub__task-edit-checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.para-hub__task-edit-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+
+.para-hub__task-edit-checkbox:hover {
+  background: var(--background-modifier-hover);
+}
+
+.para-hub__task-edit-checkbox input[type="checkbox"] {
+  cursor: pointer;
+}
+
+.para-hub__task-edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.para-hub__task-edit-save {
+  flex: 1;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.para-hub__task-edit-save:hover {
+  background: var(--interactive-accent-hover);
+}
+
+/* Kanban card action buttons */
+
+.para-hub__kanban-card-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.para-hub__kanban-card-action-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 0.9em;
+  transition: color 0.15s;
+}
+
+.para-hub__kanban-card-action-btn:hover {
+  color: var(--interactive-accent);
+}
+
+.para-hub__kanban-card-action-delete:hover {
+  color: #ef4444;
+}

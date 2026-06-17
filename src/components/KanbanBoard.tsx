@@ -13,6 +13,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type PARAHubPlugin from "../main";
 import type { PARAProject, PARATask, PARATaskStatus, TeamMember } from "../types";
+import { TaskEditModal } from "./TaskEditModal";
 import { getAvatarColor, getInitials } from "../utils";
 
 function Avatar({ member }: { member: TeamMember }) {
@@ -32,6 +33,8 @@ function Avatar({ member }: { member: TeamMember }) {
 interface KanbanCardProps {
   readonly task: PARATask;
   readonly memberMap: Map<string, TeamMember>;
+  readonly onEdit: (task: PARATask) => void;
+  readonly onDelete: (task: PARATask) => void;
 }
 
 const STATUS_COLOR: Record<string, string> = {
@@ -45,7 +48,7 @@ const STATUS_COLOR: Record<string, string> = {
   "cancelled": "#6b7280",
 };
 
-function KanbanCard({ task, memberMap }: KanbanCardProps) {
+function KanbanCard({ task, memberMap, onEdit, onDelete }: KanbanCardProps) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: task.id,
   });
@@ -106,21 +109,37 @@ function KanbanCard({ task, memberMap }: KanbanCardProps) {
           </div>
         )}
 
-        {/* Footer: assignees */}
-        {assignees.length > 0 && (
-          <div className="para-hub__kanban-card-footer">
-            <div className="para-hub__kanban-card-assignees">
-              {assignees.slice(0, 3).map((m) => (
-                <Avatar key={m.id} member={m} />
-              ))}
-              {assignees.length > 3 && (
-                <span className="para-hub__avatar para-hub__avatar--sm para-hub__avatar--more">
-                  +{assignees.length - 3}
-                </span>
-              )}
-            </div>
+        {/* Footer: assignees + actions */}
+        <div className="para-hub__kanban-card-footer">
+          <div className="para-hub__kanban-card-assignees">
+            {assignees.slice(0, 3).map((m) => (
+              <Avatar key={m.id} member={m} />
+            ))}
+            {assignees.length > 3 && (
+              <span className="para-hub__avatar para-hub__avatar--sm para-hub__avatar--more">
+                +{assignees.length - 3}
+              </span>
+            )}
           </div>
-        )}
+          <div className="para-hub__kanban-card-actions">
+            <button
+              type="button"
+              className="para-hub__kanban-card-action-btn"
+              onClick={(e) => { e.stopPropagation(); onEdit(task); }}
+              title="Edit task"
+            >
+              ✎
+            </button>
+            <button
+              type="button"
+              className="para-hub__kanban-card-action-btn para-hub__kanban-card-action-delete"
+              onClick={(e) => { e.stopPropagation(); onDelete(task); }}
+              title="Delete task"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -143,6 +162,8 @@ interface KanbanColumnProps {
   readonly tasks: PARATask[];
   readonly memberMap: Map<string, TeamMember>;
   readonly onAddTask: (statusId: string, text: string) => Promise<void>;
+  readonly onEditTask: (task: PARATask) => void;
+  readonly onDeleteTask: (task: PARATask) => Promise<void>;
   readonly draggingTask: PARATask | null;
   readonly isDropTarget: boolean;
 }
@@ -152,6 +173,8 @@ function KanbanColumn({
   tasks,
   memberMap,
   onAddTask,
+  onEditTask,
+  onDeleteTask,
   draggingTask,
   isDropTarget,
 }: KanbanColumnProps) {
@@ -203,7 +226,13 @@ function KanbanColumn({
       {/* Cards */}
       <div className="para-hub__kanban-cards">
         {tasks.map((task) => (
-          <KanbanCard key={task.id} task={task} memberMap={memberMap} />
+          <KanbanCard
+            key={task.id}
+            task={task}
+            memberMap={memberMap}
+            onEdit={onEditTask}
+            onDelete={onDeleteTask}
+          />
         ))}
         {showPlaceholder && <DropPlaceholder task={draggingTask!} />}
       </div>
@@ -312,6 +341,17 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
     await refresh();
   };
 
+  const handleEditTask = (task: PARATask) => {
+    new TaskEditModal(plugin.app, task, plugin, project, refresh).open();
+  };
+
+  const handleDeleteTask = async (task: PARATask) => {
+    if (confirm(`Delete task "${task.text}"?`)) {
+      await plugin.deleteTask(task);
+      await refresh();
+    }
+  };
+
   const draggingTask = draggingId ? (tasks.find((t) => t.id === draggingId) ?? null) : null;
 
   return (
@@ -332,6 +372,8 @@ export function KanbanBoard({ plugin, project }: KanbanBoardProps) {
               tasks={tasks.filter((t) => t.status === status.id)}
               memberMap={memberMap}
               onAddTask={handleAddTask}
+              onEditTask={handleEditTask}
+              onDeleteTask={handleDeleteTask}
               draggingTask={draggingTask}
               isDropTarget={overColumnId === status.id}
             />

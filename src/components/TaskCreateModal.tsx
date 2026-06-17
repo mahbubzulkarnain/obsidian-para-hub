@@ -128,25 +128,29 @@ function TaskCreateForm({ plugin, project, statusId, onTasksCreated }: TaskCreat
 
         <div className="para-hub__task-create-field">
           <label>Assignees</label>
-          <div className="para-hub__task-create-checkbox-group">
-            {members.map((m) => (
-              <label key={m.id} className="para-hub__task-create-checkbox">
-                <input
-                  type="checkbox"
-                  checked={form.assignees.has(m.id)}
-                  onChange={() => toggleAssignee(m.id)}
-                  disabled={loading}
-                />
-                <span
-                  className="para-hub__avatar para-hub__avatar--sm"
-                  style={{ background: getAvatarColor(m.id) }}
-                >
-                  {m.avatar || getInitials(m.name)}
-                </span>
-                <span>{m.name}</span>
-              </label>
-            ))}
-          </div>
+          {members.length === 0 ? (
+            <div className="para-hub__task-create-empty-hint">Tidak ada anggota tim. Tambah di tab People.</div>
+          ) : (
+            <div className="para-hub__task-create-checkbox-group">
+              {members.map((m) => (
+                <label key={m.id} className="para-hub__task-create-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={form.assignees.has(m.id)}
+                    onChange={() => toggleAssignee(m.id)}
+                    disabled={loading}
+                  />
+                  <span
+                    className="para-hub__avatar para-hub__avatar--sm"
+                    style={{ background: getAvatarColor(m.id) }}
+                  >
+                    {m.avatar || getInitials(m.name)}
+                  </span>
+                  <span>{m.name}</span>
+                </label>
+              ))}
+            </div>
+          )}
         </div>
 
         <button

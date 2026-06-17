@@ -171,7 +171,7 @@ export interface InboxFile {
   created: number;
 }
 
-export type DashboardTab = "projects" | "kanban" | "calendar" | "areas" | "resources" | "inbox" | "review" | "people";
+export type DashboardTab = "projects" | "kanban" | "calendar" | "areas" | "resources" | "inbox" | "review" | "people" | "changes";
 
 export interface FolderEntry {
   name: string;

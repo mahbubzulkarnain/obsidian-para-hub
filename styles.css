@@ -4042,3 +4042,446 @@ button.para-hub__review-stat:hover {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* ─── Change Request (CR) System ─────────────────────────────────────── */
+
+.para-hub__cr-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 16px;
+  padding: 16px;
+}
+
+.para-hub__cr-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.para-hub__cr-controls {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.para-hub__cr-add-btn {
+  padding: 10px 16px;
+  border: none;
+  border-radius: 4px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.para-hub__cr-add-btn:hover {
+  background: var(--interactive-accent-hover);
+}
+
+.para-hub__cr-view-mode {
+  display: flex;
+  gap: 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  padding: 4px;
+  background: var(--background-secondary);
+}
+
+.para-hub__cr-view-btn {
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 3px;
+  transition: all 0.15s;
+}
+
+.para-hub__cr-view-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.para-hub__cr-view-btn--active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.para-hub__cr-filters {
+  display: flex;
+  gap: 8px;
+}
+
+.para-hub__cr-filter {
+  padding: 8px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+/* Kanban View */
+.para-hub__cr-kanban {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  flex: 1;
+  overflow-x: auto;
+}
+
+.para-hub__cr-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--background-secondary);
+  border-radius: 4px;
+  padding: 12px;
+  min-height: 400px;
+}
+
+.para-hub__cr-column-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--background-modifier-border);
+  font-weight: 600;
+}
+
+.para-hub__cr-column-icon {
+  font-size: 1.2em;
+}
+
+.para-hub__cr-column-label {
+  flex: 1;
+}
+
+.para-hub__cr-column-count {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-radius: 12px;
+  padding: 2px 8px;
+  font-size: 0.8em;
+}
+
+.para-hub__cr-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.para-hub__cr-card {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  padding: 12px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.para-hub__cr-card:hover {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.para-hub__cr-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.para-hub__cr-card-id {
+  font-weight: 600;
+  font-size: 0.85em;
+  color: var(--text-accent);
+}
+
+.para-hub__cr-card-status {
+  font-size: 1.2em;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.para-hub__cr-card-title {
+  font-weight: 600;
+  margin-bottom: 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.para-hub__cr-card-meta {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.para-hub__cr-card-priority,
+.para-hub__cr-card-impact {
+  font-size: 0.75em;
+  color: white;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.para-hub__cr-card-people {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.para-hub__cr-card-date {
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+/* List View */
+.para-hub__cr-list {
+  flex: 1;
+  overflow: auto;
+}
+
+.para-hub__cr-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.para-hub__cr-table thead {
+  background: var(--background-secondary);
+  font-weight: 600;
+  sticky: top 0;
+}
+
+.para-hub__cr-table th {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 2px solid var(--background-modifier-border);
+}
+
+.para-hub__cr-row {
+  border-bottom: 1px solid var(--background-modifier-border);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.para-hub__cr-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.para-hub__cr-row td {
+  padding: 10px 12px;
+  font-size: 0.9em;
+}
+
+.para-hub__cr-id {
+  font-weight: 600;
+  color: var(--text-accent);
+}
+
+.para-hub__cr-title {
+  font-weight: 500;
+}
+
+.para-hub__cr-status-badge,
+.para-hub__cr-impact-badge {
+  display: inline-block;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.para-hub__cr-date {
+  color: var(--text-muted);
+}
+
+/* Modal */
+.para-hub__cr-modal-container {
+  max-width: 800px;
+}
+
+.para-hub__cr-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  height: 100%;
+}
+
+.para-hub__cr-modal-header {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+}
+
+.para-hub__cr-modal-header h2 {
+  margin: 0;
+  font-size: 1.3em;
+  font-weight: 600;
+}
+
+.para-hub__cr-modal-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.para-hub__cr-modal-tab {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 1.2em;
+  transition: all 0.15s;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.para-hub__cr-modal-tab:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.para-hub__cr-modal-tab--active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.para-hub__cr-modal-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 8px;
+  min-height: 0;
+}
+
+.para-hub__cr-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.para-hub__cr-modal-field label {
+  font-weight: 600;
+  font-size: 0.95em;
+  color: var(--text-normal);
+}
+
+.para-hub__cr-modal-input,
+.para-hub__cr-modal-textarea,
+.para-hub__cr-modal-select {
+  padding: 11px 13px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-size: 16px;
+  font-family: inherit;
+  line-height: 1.5;
+  min-height: 44px;
+  box-sizing: border-box;
+  transition: border-color 150ms;
+}
+
+.para-hub__cr-modal-input,
+.para-hub__cr-modal-select {
+  height: 44px;
+}
+
+.para-hub__cr-modal-textarea {
+  resize: vertical;
+  height: auto;
+  min-height: 100px;
+}
+
+.para-hub__cr-modal-input:focus,
+.para-hub__cr-modal-textarea:focus,
+.para-hub__cr-modal-select:focus {
+  outline: none;
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.para-hub__cr-modal-select {
+  cursor: pointer;
+}
+
+.para-hub__cr-modal-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.para-hub__cr-modal-info {
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.para-hub__cr-modal-info p {
+  margin: 0 0 8px 0;
+  font-size: 0.9em;
+}
+
+.para-hub__cr-modal-info p:last-child {
+  margin: 0;
+}
+
+.para-hub__cr-modal-actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+  flex-shrink: 0;
+}
+
+.para-hub__cr-modal-submit,
+.para-hub__cr-modal-approve {
+  flex: 1;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 4px;
+  color: var(--text-on-accent);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.para-hub__cr-modal-submit {
+  background: var(--interactive-accent);
+}
+
+.para-hub__cr-modal-submit:hover:not(:disabled) {
+  background: var(--interactive-accent-hover);
+}
+
+.para-hub__cr-modal-approve {
+  background: #10b981;
+}
+
+.para-hub__cr-modal-approve:hover:not(:disabled) {
+  background: #059669;
+}
+
+.para-hub__cr-modal-submit:disabled,
+.para-hub__cr-modal-approve:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

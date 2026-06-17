@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type PARAHubPlugin from "../main";
 import type { DashboardTab, PARAProject } from "../types";
 import { CalendarView } from "./CalendarView";
+import { CRView } from "./CRView";
 import { FolderView } from "./FolderView";
 import { InboxTriage } from "./InboxTriage";
 import { KanbanBoard } from "./KanbanBoard";
@@ -22,6 +23,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   inbox: "Inbox",
   review: "Review",
   people: "People",
+  changes: "Changes",
 };
 
 export function Dashboard({ plugin }: DashboardProps) {
@@ -70,6 +72,7 @@ export function Dashboard({ plugin }: DashboardProps) {
     if (tab === "inbox") return <InboxTriage plugin={plugin} />;
     if (tab === "review") return <WeeklyReview plugin={plugin} onNavigate={setTab} />;
     if (tab === "people") return <PeopleView plugin={plugin} />;
+    if (tab === "changes") return <CRView plugin={plugin} />;
     if (tab === "areas") return (
       <FolderView plugin={plugin} rootPath={plugin.settings.areasFolder} title="Areas" />
     );

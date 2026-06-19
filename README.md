@@ -19,12 +19,16 @@ Plugin Obsidian untuk manajemen proyek berbasis metode **PARA** (Projects, Areas
 - **Task dependency** — tandai task sebagai "blocked by" task lain; chip blocker otomatis hijau jika task pemblokir selesai
 - **Assign ke anggota tim** — pilih assignee dari daftar People; avatar muncul inline di task row
 - **Due date & scheduled date** — setiap task bisa punya tanggal jatuh tempo dan tanggal terjadwal
+- **Task descriptions dengan markdown** — deskripsi lengkap di markdown body dengan full formatting support (**bold**, *italic*, lists, code blocks, links, quotes, dll)
+- **Editor markdown profesional** — live preview split-pane untuk editing deskripsi task dengan fitur formatting toolbar
 
 ### Kanban Board
 
 - **Visualisasi per project** — kolom otomatis mengikuti status yang dikonfigurasi
 - **Drag & drop** — pindahkan kartu antar kolom untuk ubah status (powered by @dnd-kit)
 - **Assignee avatar** — avatar anggota tim tampil di setiap kartu
+- **Filter bar komprehensif** — search task, filter by assignee(s), due date range (overdue, today, this week, next week, this month, no due date), dan task dengan blocker
+- **12 opsi sorting** — urutkan task per kolom berdasarkan due date, priority, title, label, created date, atau updated date (ascending/descending)
 
 ### Calendar View
 

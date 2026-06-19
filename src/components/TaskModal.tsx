@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import type PARAHubPlugin from "../main";
 import type { PARAProject, PARATask } from "../types";
 import { getAvatarColor, getInitials } from "../utils";
+import { MarkdownEditor } from "./MarkdownEditor";
 
 type TabType = "details" | "people" | "dates" | "planning" | "relations";
 type ModalMode = "create" | "edit";
@@ -186,14 +187,13 @@ function TaskModalForm({ plugin, project, statusId, task, onComplete }: TaskModa
             </div>
 
             <div className="para-hub__task-modal-field">
-              <label>Description</label>
-              <textarea
+              <label>Description (Markdown)</label>
+              <MarkdownEditor
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="para-hub__task-modal-textarea"
-                rows={5}
-                placeholder="Add detailed description..."
+                onChange={setDescription}
+                placeholder="Add detailed description with markdown support..."
                 disabled={loading}
+                rows={8}
               />
             </div>
 

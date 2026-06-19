@@ -1124,6 +1124,41 @@ class PARAHubSettingTab extends PluginSettingTab {
       );
     }
 
+    // ── Task Template ──
+    containerEl.createEl("h3", { text: "Task Description Template", cls: "para-hub__settings-heading" });
+    containerEl.createEl("p", {
+      text: "Customize template yang muncul saat membuat task baru. Kosongkan untuk gunakan default template.",
+      cls: "setting-item-description",
+    });
+
+    new Setting(containerEl)
+      .setName("Custom Template")
+      .setDesc("Edit template sections yang perlu diisi saat create task (markdown supported)")
+      .addTextArea((textarea) => {
+        textarea.inputEl.style.width = "100%";
+        textarea.inputEl.style.minHeight = "300px";
+        textarea.inputEl.style.fontFamily = "monospace";
+        textarea.inputEl.style.fontSize = "12px";
+        return textarea
+          .setPlaceholder("Kosongkan untuk gunakan default template...")
+          .setValue(this.plugin.settings.taskDescriptionTemplate || "")
+          .onChange(async (value) => {
+            this.plugin.settings.taskDescriptionTemplate = value.trim() || undefined;
+            await this.plugin.saveSettings();
+          });
+      });
+
+    new Setting(containerEl)
+      .addButton((btn) =>
+        btn
+          .setButtonText("Reset to Default")
+          .onClick(async () => {
+            this.plugin.settings.taskDescriptionTemplate = undefined;
+            await this.plugin.saveSettings();
+            this.display();
+          })
+      );
+
     // ── AI Configuration ──
     containerEl.createEl("h3", { text: "AI", cls: "para-hub__settings-heading" });
 

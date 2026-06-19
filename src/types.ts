@@ -145,6 +145,8 @@ export interface PARAHubSettings {
   inboxFolder: string;
   taskStatuses: PARATaskStatus[];
   teamMembers: TeamMember[];
+  // Task Template
+  taskDescriptionTemplate?: string;
   // AI
   aiProvider: AIProvider;
   aiApiKey?: string;
@@ -205,6 +207,25 @@ export interface MOMFormData {
   actionItems: MOMActionItem[];
 }
 
+export const DEFAULT_TASK_TEMPLATE = `## Problem / Context
+Mengapa task ini ada? Apa dampak atau user pain point yang ingin diselesaikan?
+
+## Scope
+**In:** Apa yang termasuk dalam task ini
+**Out:** Apa yang TIDAK termasuk atau di-defer
+
+## Acceptance Criteria
+- [ ] Kriteria 1 yang terukur dan dapat diverifikasi
+- [ ] Kriteria 2
+- [ ] Kriteria 3
+
+## Approach / Notes
+Bagaimana cara menyelesaikan task ini? Ada pendekatan spesifik, library, atau gotchas yang perlu diperhatikan?
+
+## Checklist (jika task besar)
+- [ ] Subtask 1
+- [ ] Subtask 2`;
+
 export const DEFAULT_SETTINGS: PARAHubSettings = {
   projectsFolder: "01 Projects",
   areasFolder: "02 Areas",
@@ -213,6 +234,7 @@ export const DEFAULT_SETTINGS: PARAHubSettings = {
   inboxFolder: "00 Inbox",
   taskStatuses: DEFAULT_STATUSES,
   teamMembers: [],
+  taskDescriptionTemplate: DEFAULT_TASK_TEMPLATE,
   aiProvider: "anthropic",
   mcpEnabled: false,
   mcpPort: 27123,

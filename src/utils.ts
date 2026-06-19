@@ -1,6 +1,10 @@
 import type { MOMFormData } from "./types";
 
-export function buildTaskTemplate(): string {
+export function buildTaskTemplate(customTemplate?: string): string {
+  if (customTemplate) {
+    return customTemplate;
+  }
+
   const lines: string[] = [];
   lines.push("## Problem / Context");
   lines.push("Mengapa task ini ada? Apa dampak atau user pain point yang ingin diselesaikan?");

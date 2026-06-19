@@ -24,7 +24,7 @@ function TaskModalForm({ plugin, project, statusId, task, onComplete }: TaskModa
   // Core
   const [title, setTitle] = useState(task?.title || "");
   const [description, setDescription] = useState(
-    task?.description || (mode === "create" ? buildTaskTemplate() : "")
+    task?.description || (mode === "create" ? buildTaskTemplate(plugin.settings.taskDescriptionTemplate) : "")
   );
   const [status, setStatus] = useState(task?.status || statusId || "todo");
   const [priority, setPriority] = useState(task?.priority || "medium");

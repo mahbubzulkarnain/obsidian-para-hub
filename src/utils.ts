@@ -1,5 +1,33 @@
 import type { MOMFormData } from "./types";
 
+export function buildTaskTemplate(): string {
+  const lines: string[] = [];
+  lines.push("## Problem / Context");
+  lines.push("Mengapa task ini ada? Apa dampak atau user pain point yang ingin diselesaikan?");
+  lines.push("");
+
+  lines.push("## Scope");
+  lines.push("**In:** Apa yang termasuk dalam task ini");
+  lines.push("**Out:** Apa yang TIDAK termasuk atau di-defer");
+  lines.push("");
+
+  lines.push("## Acceptance Criteria");
+  lines.push("- [ ] Kriteria 1 yang terukur dan dapat diverifikasi");
+  lines.push("- [ ] Kriteria 2");
+  lines.push("- [ ] Kriteria 3");
+  lines.push("");
+
+  lines.push("## Approach / Notes");
+  lines.push("Bagaimana cara menyelesaikan task ini? Ada pendekatan spesifik, library, atau gotchas yang perlu diperhatikan?");
+  lines.push("");
+
+  lines.push("## Checklist (jika task besar)");
+  lines.push("- [ ] Subtask 1");
+  lines.push("- [ ] Subtask 2");
+
+  return lines.join("\n");
+}
+
 export function buildMOMMarkdown(data: MOMFormData): string {
   const lines: string[] = [];
   lines.push("---", `date: ${data.date}`, "type: mom", "---", "", `# MOM — ${data.title || "Meeting"}`, "");
@@ -68,4 +96,33 @@ export function getInitials(name: string): string {
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
+}
+
+export function getPriorityEmoji(priority?: string): string {
+  switch (priority) {
+    case "urgent":
+      return "🔥";
+    case "high":
+      return "🔴";
+    case "low":
+      return "🟢";
+    case "medium":
+    default:
+      return "🟡";
+  }
+}
+
+export function getPriorityLabel(priority?: string): string {
+  switch (priority) {
+    case "urgent":
+      return "Urgent";
+    case "high":
+      return "High";
+    case "low":
+      return "Low";
+    case "medium":
+      return "Medium";
+    default:
+      return priority ?? "";
+  }
 }

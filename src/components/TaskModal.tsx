@@ -3,7 +3,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import type PARAHubPlugin from "../main";
 import type { PARAProject, PARATask } from "../types";
-import { getAvatarColor, getInitials } from "../utils";
+import { getAvatarColor, getInitials, buildTaskTemplate } from "../utils";
 import { EnhancedMarkdownEditor } from "./EnhancedMarkdownEditor";
 
 type TabType = "details" | "people" | "dates" | "planning" | "relations";
@@ -23,7 +23,9 @@ function TaskModalForm({ plugin, project, statusId, task, onComplete }: TaskModa
 
   // Core
   const [title, setTitle] = useState(task?.title || "");
-  const [description, setDescription] = useState(task?.description || "");
+  const [description, setDescription] = useState(
+    task?.description || (mode === "create" ? buildTaskTemplate() : "")
+  );
   const [status, setStatus] = useState(task?.status || statusId || "todo");
   const [priority, setPriority] = useState(task?.priority || "medium");
 

@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import type PARAHubPlugin from "../main";
 import type { PARAProject, PARATask } from "../types";
 import { getAvatarColor, getInitials } from "../utils";
-import { MarkdownEditor } from "./MarkdownEditor";
+import { EnhancedMarkdownEditor } from "./EnhancedMarkdownEditor";
 
 type TabType = "details" | "people" | "dates" | "planning" | "relations";
 type ModalMode = "create" | "edit";
@@ -188,12 +188,12 @@ function TaskModalForm({ plugin, project, statusId, task, onComplete }: TaskModa
 
             <div className="para-hub__task-modal-field">
               <label>Description (Markdown)</label>
-              <MarkdownEditor
+              <EnhancedMarkdownEditor
                 value={description}
                 onChange={setDescription}
                 placeholder="Add detailed description with markdown support..."
                 disabled={loading}
-                rows={8}
+                height={350}
               />
             </div>
 

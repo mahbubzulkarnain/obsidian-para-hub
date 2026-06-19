@@ -59,6 +59,7 @@ export default class PARAHubPlugin extends Plugin {
 
   async onload() {
     await this.loadSettings();
+    await this.migrateTaskDescriptions();
     if (this.settings.mcpEnabled) this.startMCP();
 
     this.registerView(PARA_HUB_VIEW_TYPE, (leaf) => new PARAHubView(leaf, this));
@@ -188,14 +189,60 @@ export default class PARAHubPlugin extends Plugin {
     }).open();
   }
 
+  private async migrateTaskDescriptions(): Promise<void> {
+    const projectsFolder = this.app.vault.getAbstractFileByPath(normalizePath(this.settings.projectsFolder));
+    if (!projectsFolder || !(projectsFolder instanceof TFolder)) return;
+
+    const migrateFolder = async (folder: TFolder) => {
+      for (const file of folder.children) {
+        if (file instanceof TFolder) {
+          await migrateFolder(file);
+        } else if (file instanceof TFile && file.extension === "md" && file.path.includes("/Tasks/")) {
+          const content = await this.app.vault.read(file);
+          const fmMatch = content.match(/^---\n([\s\S]*?)\n---/);
+          if (!fmMatch) continue;
+
+          const lines = fmMatch[1].split("\n");
+          let hasDescription = false;
+          let descriptionValue = "";
+
+          for (const line of lines) {
+            const [key, ...rest] = line.split(":");
+            if (key?.trim() === "description" && rest.length) {
+              hasDescription = true;
+              descriptionValue = rest.join(":").trim();
+              if (descriptionValue.startsWith('"') && descriptionValue.endsWith('"')) {
+                descriptionValue = descriptionValue.slice(1, -1);
+              }
+              break;
+            }
+          }
+
+          if (hasDescription && descriptionValue) {
+            const body = content.replace(/^---\n[\s\S]*?\n---\n/, "").trim();
+            if (!body) {
+              const newFm = fmMatch[1].replace(/^description:.*$/m, "").replace(/\n\n+/g, "\n").trim();
+              const newContent = `---\n${newFm}\n---\n\n${descriptionValue}`;
+              await this.app.vault.modify(file, newContent);
+            }
+          }
+        }
+      }
+    };
+
+    await migrateFolder(projectsFolder);
+  }
+
   async loadTasks(projectPath: string): Promise<PARATask[]> {
     const folderPath = normalizePath(`${projectPath}/Tasks`);
     const folder = this.app.vault.getAbstractFileByPath(folderPath);
     if (!folder || !(folder instanceof TFolder)) return [];
 
     const tasks: PARATask[] = [];
+    console.log(`[PARA Hub] Loading tasks from ${folderPath}, files count: ${folder.children.length}`);
     for (const file of folder.children) {
       if (!(file instanceof TFile) || file.extension !== "md" || file.basename === "_index") continue;
+      console.log(`[PARA Hub] Found task file: ${file.path}`);
 
       const content = await this.app.vault.read(file);
       const fmMatch = content.match(/^---\n([\s\S]*?)\n---/);
@@ -228,7 +275,7 @@ export default class PARAHubPlugin extends Plugin {
       tasks.push({
         id: file.path,
         title: frontmatter.title || file.basename,
-        description: frontmatter.description,
+        description: body || undefined,
         status: frontmatter.status || "todo",
         priority: frontmatter.priority || "medium",
         project: projectPath,
@@ -288,7 +335,6 @@ export default class PARAHubPlugin extends Plugin {
       priority: taskData?.priority || "medium",
       createdAt: now,
       updatedAt: now,
-      ...(taskData?.description && { description: taskData.description }),
       ...(taskData?.dueDate && { dueDate: taskData.dueDate }),
       ...(taskData?.startDate && { startDate: taskData.startDate }),
       ...(taskData?.storyPoints && { storyPoints: taskData.storyPoints }),
@@ -304,7 +350,8 @@ export default class PARAHubPlugin extends Plugin {
       })
       .join("\n");
 
-    const content = `---\n${fmStr}\n---\n\n`;
+    const body = taskData?.description || "";
+    const content = `---\n${fmStr}\n---\n${body ? "\n" + body : ""}`;
     await this.app.vault.create(filePath, content);
     return filePath;
   }
@@ -369,7 +416,13 @@ export default class PARAHubPlugin extends Plugin {
     if (!file || !(file instanceof TFile)) return;
     const content = await this.app.vault.read(file);
 
-    if (value === undefined || value === null || value === "") {
+    if (field === "description") {
+      const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n/);
+      const frontmatter = fmMatch ? fmMatch[0] : "---\n---\n";
+      const newBody = value || "";
+      const newContent = frontmatter + (newBody ? "\n" + newBody : "");
+      await this.app.vault.modify(file, newContent);
+    } else if (value === undefined || value === null || value === "") {
       let newContent = content;
       const fmMatch = content.match(/^---\n([\s\S]*?)\n---\n/);
       if (fmMatch) {

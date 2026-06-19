@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type PARAHubPlugin from "../main";
 import type { PARAProject, PARATask } from "../types";
+import { TaskModal } from "./TaskModal";
+import { getPriorityEmoji, getPriorityLabel } from "../utils";
 
 const MONTH_NAMES = [
   "Januari","Februari","Maret","April","Mei","Juni",
@@ -88,17 +90,52 @@ interface DayPanelProps {
   projectMap: Map<string, string>;
   statuses: Map<string, { icon: string; label: string }>;
   plugin: PARAHubPlugin;
+  projects: PARAProject[];
+  filterProject: string;
   onTaskUpdated: () => void;
 }
 
-function DayPanel({ dateStr, tasks, projectMap, statuses, plugin, onTaskUpdated }: DayPanelProps) {
+type SortOption = "default" | "title-asc" | "title-desc" | "status" | "priority-desc" | "priority-asc";
+
+function DayPanel({ dateStr, tasks, projectMap, statuses, plugin, projects, filterProject, onTaskUpdated }: DayPanelProps) {
   const [d, m, y] = (() => {
     const dt = new Date(dateStr + "T00:00:00");
     return [dt.getDate(), MONTH_NAMES[dt.getMonth()], dt.getFullYear()];
   })();
 
-  const openTask = async (task: PARATask) => {
-    await plugin.openFile(task.filePath);
+  const [sortBy, setSortBy] = useState<SortOption>("default");
+
+  const PRIORITY_ORDER: Record<string, number> = { urgent: 4, high: 3, medium: 2, low: 1 };
+
+  const sortedTasks = useMemo(() => {
+    let sorted = [...tasks];
+    switch (sortBy) {
+      case "title-asc":
+        sorted.sort((a, b) => a.title.localeCompare(b.title));
+        break;
+      case "title-desc":
+        sorted.sort((a, b) => b.title.localeCompare(a.title));
+        break;
+      case "priority-desc":
+        sorted.sort((a, b) => (PRIORITY_ORDER[b.priority ?? ""] ?? 0) - (PRIORITY_ORDER[a.priority ?? ""] ?? 0));
+        break;
+      case "priority-asc":
+        sorted.sort((a, b) => (PRIORITY_ORDER[a.priority ?? ""] ?? 0) - (PRIORITY_ORDER[b.priority ?? ""] ?? 0));
+        break;
+      case "status":
+        const statusOrder = plugin.settings.taskStatuses.reduce((acc, s, i) => ({ ...acc, [s.id]: i }), {} as Record<string, number>);
+        sorted.sort((a, b) => (statusOrder[a.status] ?? 999) - (statusOrder[b.status] ?? 999));
+        break;
+      default:
+        break;
+    }
+    return sorted;
+  }, [tasks, sortBy, plugin.settings.taskStatuses]);
+
+  const editTask = (task: PARATask) => {
+    const targetProject = projects.find(p => p.path === task.project);
+    if (!targetProject) return;
+    new TaskModal(plugin.app, plugin, targetProject, undefined, task, onTaskUpdated).open();
   };
 
   const clearDue = async (task: PARATask) => {
@@ -106,44 +143,97 @@ function DayPanel({ dateStr, tasks, projectMap, statuses, plugin, onTaskUpdated 
     onTaskUpdated();
   };
 
+  const createTask = () => {
+    const targetProject = filterProject === "all"
+      ? projects[0]
+      : projects.find(p => p.path === filterProject);
+
+    if (!targetProject) return;
+
+    new TaskModal(plugin.app, plugin, targetProject, undefined, undefined, onTaskUpdated).open();
+
+    setTimeout(() => {
+      const dueInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+      if (dueInput) {
+        dueInput.value = dateStr;
+        dueInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }, 100);
+  };
+
   return (
     <div className="para-hub__cal-panel">
       <div className="para-hub__cal-panel-header">
-        {d} {m} {y}
+        <div>{d} {m} {y}</div>
+        <button
+          type="button"
+          className="para-hub__cal-panel-create-btn"
+          onClick={createTask}
+          title="Buat task baru"
+        >
+          ➕
+        </button>
       </div>
+
       {tasks.length === 0 ? (
         <div className="para-hub__cal-panel-empty">Tidak ada task untuk hari ini.</div>
       ) : (
-        <ul className="para-hub__cal-panel-list">
-          {tasks.map((task) => {
-            const st = statuses.get(task.status);
-            const projName = projectMap.get(task.project) ?? task.project.split("/").pop() ?? "";
-            return (
-              <li key={task.id} className="para-hub__cal-panel-item">
-                <span className="para-hub__cal-panel-icon" title={st?.label}>{st?.icon ?? "○"}</span>
-                <div className="para-hub__cal-panel-body">
+        <>
+          <div className="para-hub__cal-panel-sort">
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              className="para-hub__cal-panel-sort-select"
+            >
+              <option value="default">Default</option>
+              <option value="title-asc">Judul (A-Z)</option>
+              <option value="title-desc">Judul (Z-A)</option>
+              <option value="priority-desc">Priority (High)</option>
+              <option value="priority-asc">Priority (Low)</option>
+              <option value="status">Status</option>
+            </select>
+          </div>
+
+          <ul className="para-hub__cal-panel-list">
+            {sortedTasks.map((task) => {
+              const st = statuses.get(task.status);
+              const projName = projectMap.get(task.project) ?? task.project.split("/").pop() ?? "";
+              const priorityEmoji = getPriorityEmoji(task.priority);
+              const priorityLabel = getPriorityLabel(task.priority);
+              return (
+                <li key={task.id} className="para-hub__cal-panel-item">
+                  <span className="para-hub__cal-panel-icon" title={st?.label}>{st?.icon ?? "○"}</span>
+                  <div className="para-hub__cal-panel-body">
+                    <button
+                      type="button"
+                      className="para-hub__cal-panel-text"
+                      onClick={() => editTask(task)}
+                      title="Edit task"
+                    >
+                      {task.title}
+                    </button>
+                    <div className="para-hub__cal-panel-meta">
+                      <span className="para-hub__cal-panel-proj">{projName}</span>
+                      {task.priority && (
+                        <span className="para-hub__cal-panel-priority" title={priorityLabel}>
+                          {priorityEmoji} {priorityLabel}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    className="para-hub__cal-panel-text"
-                    onClick={() => openTask(task)}
-                    title="Buka file task"
+                    className="para-hub__cal-panel-clear"
+                    onClick={() => clearDue(task)}
+                    title="Hapus due date"
                   >
-                    {task.title}
+                    ×
                   </button>
-                  <span className="para-hub__cal-panel-proj">{projName}</span>
-                </div>
-                <button
-                  type="button"
-                  className="para-hub__cal-panel-clear"
-                  onClick={() => clearDue(task)}
-                  title="Hapus due date"
-                >
-                  ×
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </div>
   );
@@ -304,6 +394,8 @@ export function CalendarView({ plugin }: CalendarViewProps) {
             projectMap={projectMap}
             statuses={statuses}
             plugin={plugin}
+            projects={projects}
+            filterProject={filterProject}
             onTaskUpdated={load}
           />
         </div>

@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type PARAHubPlugin from "../main";
 import type { PARAProject, PARATask, PARATaskStatus, TeamMember } from "../types";
 import { TaskModal } from "./TaskModal";
-import { getAvatarColor, getInitials } from "../utils";
+import { getAvatarColor, getInitials, getPriorityEmoji, getPriorityLabel } from "../utils";
 
 type DueDateFilter = "all" | "overdue" | "today" | "this-week" | "next-week" | "this-month" | "no-due-date";
 
@@ -179,13 +179,10 @@ function KanbanCard({ task, memberMap, onEdit, onDelete }: KanbanCardProps) {
         {task.priority && (
           <div className={`para-hub__kanban-card-priority para-hub__kanban-card-priority--${task.priority}`}>
             <span className="para-hub__kanban-card-priority-icon">
-              {task.priority === "urgent" && "🔥"}
-              {task.priority === "high" && "⚠️"}
-              {task.priority === "medium" && "📌"}
-              {task.priority === "low" && "✓"}
+              {getPriorityEmoji(task.priority)}
             </span>
             <span className="para-hub__kanban-card-priority-text">
-              {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+              {getPriorityLabel(task.priority)}
             </span>
           </div>
         )}

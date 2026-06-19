@@ -25,8 +25,11 @@ function formatDate(ts: number): string {
 // ─── Task Overview ────────────────────────────────────────────────────────────
 
 function TaskOverview({ tasks, statuses }: { tasks: PARATask[]; statuses: PARATaskStatus[] }) {
-  const counts = useMemo(() => new Map(statuses.map((s) => [s.id, 0])), [statuses]);
-  for (const t of tasks) counts.set(t.status, (counts.get(t.status) ?? 0) + 1);
+  const counts = useMemo(() => {
+    const m = new Map(statuses.map((s) => [s.id, 0]));
+    for (const t of tasks) m.set(t.status, (m.get(t.status) ?? 0) + 1);
+    return m;
+  }, [tasks, statuses]);
 
   const total = tasks.length;
   const active = tasks.filter((t) => !TERMINAL.includes(t.status)).length;
@@ -328,6 +331,7 @@ export function ProjectView({ plugin, project }: ProjectViewProps) {
       plugin.loadFolderContents(`${project.path}/Notes`),
       plugin.loadFolderContents(`${project.path}/Ideas`),
     ]);
+    console.log(`[ProjectView] Loaded ${t.length} tasks for project: ${project.path}`, t);
     setTasks(t);
     setMomFiles(mom.filter((f) => !f.isFolder).sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0)));
     setNoteFiles(notes.filter((f) => !f.isFolder).sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0)));
